@@ -1,0 +1,66 @@
+# Samsung store material
+
+Texts and pictures for Samsung Seller Office. The account owner registers, accepts the terms and submits.
+
+## Listing
+
+**Name:** FilmSofa
+
+**Short description:** Plays your own videos from a USB drive, a NAS or a shared computer folder.
+
+**Description:**
+
+Sit down, pick up the remote and watch your own videos.
+
+- Plug in a USB drive and it appears on the first page. Three presses of OK and the video plays.
+- FilmSofa finds the NAS and computers in your home network by itself. No addresses to type.
+- "Continue watching" takes you back to where you stopped, with one press.
+- The next episode starts by itself, with the same subtitles, sound and speed.
+- Subtitles inside the video or in a file next to it, with size and timing you can change.
+- Choose the sound track, playback speed from 0.5× to 2×, and picture shape. Shuffle a whole folder.
+- English and Simplified Chinese.
+
+FilmSofa contains no films or channels. It only reads your files, collects no data and shows no ads. Open source under the MIT License.
+
+**Category:** Video. **Works with an external device:** yes, a USB drive, NAS or computer with the viewer's own videos. **Privacy policy:** [PRIVACY.md](../../PRIVACY.md)
+
+**First release:** United States, TVs from 2021 on (Tizen 6.0 and later).
+
+## Pictures
+
+`node tools/store-art.mjs` draws them all again. The screenshots show the real interface with drawn sample pictures. The picture behind the player controls is also a drawing, so replace `screenshot-2-player.jpg` with one taken on a TV before submitting.
+
+| File | Size |
+| --- | --- |
+| `icon-512x423.png` | 512 × 423 |
+| `logo-1920x1080.png` (transparent) and `background-1920x1080.png` | 1920 × 1080 |
+| `screenshot-1-home.jpg` to `screenshot-4-covers.jpg` | 1920 × 1080, under 500 kB each |
+
+## How to test without a NAS
+
+1. Copy two or three videos (MP4 or MKV) into a folder on a USB drive formatted as FAT32, exFAT or NTFS. To see subtitles, put `film.srt` next to `film.mp4`.
+2. Start FilmSofa and plug in the drive. "USB drive" appears under "My devices" within a few seconds.
+3. Press OK on the drive, on the folder and on a video. It plays.
+4. After a minute press Back twice. The list is back on the same video and shows where you stopped. On the first page it is now under "Continue watching".
+5. Pull out the drive. It disappears from the first page.
+
+With a computer: share a folder, connect the computer to the same network as the TV, and choose "Add device". FilmSofa asks for the user name and password only if the computer wants them.
+
+## Interface description
+
+| Page | What is there | OK | Back |
+| --- | --- | --- | --- |
+| First page | Continue watching; My devices (USB drives, network devices, Add device); Settings | Plays on, or opens the device | Asks "Exit FilmSofa?". Back or "Stay" returns, "Exit" ends the app |
+| Folder | Shuffle, sort order, refresh; folders; videos with length and where you stopped | Opens the folder or plays the video | One folder up, to the same place |
+| Player | Title, progress bar, previous, play/pause, next, subtitles, sound, settings | Runs the button; on the bar, jumps to the chosen time | Hides the controls, then ends the video |
+| Player settings | Speed, picture shape, subtitle size and timing, play next, from the beginning, playlist | Changes the setting; Left and Right move the subtitles in time | Back to the player |
+| Add device | Devices found; search again; "Device not listed?" to type an address | Adds and opens the device | First page |
+| Sign in | User name, password, remember | Connects | Closes the keyboard, then the page |
+| Settings | Language, half-watched videos, clear watch history, manage devices, about | Opens the choice | First page |
+
+Remote keys: arrows, OK, Back, Play/Pause, Play, Pause, Stop, Rewind and Fast forward.
+
+- Network lost: a message says so at once. Videos on a USB drive go on.
+- Another app in front: the video stops and its place is kept.
+- The screen saver is off while a video plays and on again when it is paused or ended.
+- Every control has a name for Voice Guide.
