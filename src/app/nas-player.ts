@@ -68,8 +68,8 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     panel.className = 'media-panel vod-panel'; timeline.setAttribute('role', 'timer'); status.setAttribute('role', 'status'); caption.className = 'nas-caption'; caption.hidden = true;
     let video = first, session: MediaSession | undefined, backend: AvplayBackend | undefined;
     let busy = true, blocked = false, automatic = true, subtitles = true, rateNow: VodRate = 1, header: MatroskaTrack[] = [], fill = false, failed = false, wokeUp = false, relayed = false, reached = 0, skips = 0, note = '', terminal = '', silent = '', tracksRead = false, fileRead = false, savedAt = 0, choices = 0, shift = 0, kept = 0, known = 0;
-    /** `away`: until the app is in front again. `cut`: what was stopped for that. */
-    let away: Promise<void> | undefined, arrive = () => {}, cut: { paused: boolean; shift: number } | undefined, held = false;
+    /** `away`: until the app is in front again. `cut`: what was stopped for that. `begun`: the open video has told its time. */
+    let away: Promise<void> | undefined, arrive = () => {}, cut: { paused: boolean; shift: number } | undefined, held = false, begun = false;
     /** The viewer's track choice goes on to the next episode: same language, else same place in the list. */
     const wantedTracks: Partial<Record<TrackType, { language: string; name: string; position: number }>> = {};
     /** The file's own subtitles: read ahead by `feed`, drawn by `view`. `texts` ends every read of this file. */
@@ -78,8 +78,8 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     let captionTimer: ReturnType<typeof setTimeout> | undefined, skipTimer: ReturnType<typeof setTimeout> | undefined, autoSeek: ReturnType<typeof setTimeout> | undefined;
     const media = () => session?.snapshot(), length = () => media()?.durationMs || (held ? known : 0);
     const ready = () => { const s = media(); return !busy && !terminal && !!s && !s.seeking && ['playing', 'paused'].includes(s.state); };
-    /** A video opened paused tells neither time nor length before it plays, and a jump opens it anew. */
-    const place = () => media()?.timeMs || (held ? reached : 0);
+    /** A video tells no time before it plays: until then it stands where it was opened. One opened paused has no length either, and a jump opens it anew. */
+    const place = () => media()?.timeMs || (begun ? 0 : reached);
     const preview = new SeekPreview(length, place), gesture = new SeekGesture(AUTO_SEEK_MS), stepMs = () => gesture.next(JUMP_MS);
     const disarm = () => { clearTimeout(autoSeek); autoSeek = undefined; gesture.reset(); };
     const clearCaption = () => { clearTimeout(captionTimer); caption.hidden = true; caption.textContent = ''; };
@@ -87,13 +87,14 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     const jump = (ms: number) => { clearCaption(); if (held) { const moved = kept || shift; void open(video, ms, true); kept = moved; return; } void session?.seek(ms).catch(() => {}); };
     const commit = () => { disarm(); if (preview.targetMs !== undefined && ready()) void preview.confirm(async ms => { jump(ms); }); else preview.cancel(); update(); };
     const move = (delta: number) => { if (!ready() || !length()) return false; preview.move(delta); clearTimeout(autoSeek); autoSeek = setTimeout(commit, AUTO_SEEK_MS); update(); return true; };
+    const resumeAt = () => run.resume && store.view().resume !== 'start' ? store.progress(video).at : 0;
     /** One decoder at a time: the next file opens only after the previous one confirmed it is closed. */
     async function open(next: NasVideo, from?: number, paused = false): Promise<void> {
-      busy = true; cut = undefined; kept = 0; quiet(); terminal = ''; note = ''; silent = ''; tracksRead = fileRead = failed = false; if (next !== video) wokeUp = false; update();
+      busy = true; cut = undefined; kept = 0; begun = false; quiet(); terminal = ''; note = ''; silent = ''; tracksRead = fileRead = failed = false; if (next !== video) wokeUp = false; update();
       if (session && !(await session.close()).closed) { blocked = true; terminal = t('notClosed'); update(); return; }
       await away; if (owner.signal.aborted) return;
       texts = new AbortController(); if (next !== video) known = 0; video = next; savedAt = 0; header = []; backend = undefined; relayed = false;
-      const at = reached = from ?? (run.resume && store.view().resume !== 'start' ? store.progress(video).at : 0); if (at) note = t('continued', clockTime(at / 1000));
+      const at = reached = from ?? resumeAt(); if (at) note = t('continued', clockTime(at / 1000));
       /** A media server's own address; a shared file, and a USB file the TV cannot open or whose DTS sound it cannot play, come through the app. */
       const address = async (signal: AbortSignal): Promise<string> => {
         if (next.url.startsWith('http:')) return next.url;
@@ -115,7 +116,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
         else { usbDirect = true; /* the app's own way failed too: the file was at fault, not the TV */ failed = true; terminal = failureText(failure); if (automatic && ++skips < MAX_SKIPS) { terminal = t('failNext', terminal); skipping = true; skipTimer = setTimeout(() => { void go(1, true); }, SKIP_MS); } }
         update(); if (failed && !skipping) layer.reveal('nas-retry');
       }, 13000, seen => {
-        if (seen.timeMs > 0) reached = seen.timeMs; if (seen.durationMs) known = seen.durationMs; if (seen.timeMs > 5000) skips = 0;
+        if (seen.timeMs > 0) { reached = seen.timeMs; begun ||= seen.reason === 'tick'; } if (seen.durationMs) known = seen.durationMs; if (seen.timeMs > 5000) skips = 0;
         if (run.resume && seen.durationMs && (seen.reason !== 'tick' || Math.abs(seen.timeMs - savedAt) >= 10000)) { savedAt = seen.timeMs; store.observe(next, seen.timeMs, seen.durationMs, run.list?.folder ?? '', services.device); }
       });
       session = current; busy = false; held = paused; current.start(at, paused, rateNow); update();
@@ -123,7 +124,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     /** Another app must get the decoder; the player itself stays and goes on from the same place. */
     function leave(): void {
       if (away) return; away = new Promise(done => { arrive = done; }); const state = media()?.state; if (terminal || !session || state === 'closing' || state === 'closed') return; // an `open` on its way waits by itself
-      cut = { paused: state === 'paused' || held && state !== 'playing', shift: kept || shift }; quiet(); void session.close(); update();
+      cut = { paused: state === 'paused' || held && state !== 'playing', shift: kept || shift }; begun = false; quiet(); void session.close(); update();
     }
     function back(): void { away = undefined; arrive(); goOn(); }
     function goOn(): void { const was = cut; if (!was || away || busy || terminal || owner.signal.aborted) return; void open(video, reached, was.paused); kept = was.shift; }
@@ -251,7 +252,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       setDisabled(rate, !playing || !available); setDisabled(picture, !available); setDisabled(start, !available); setDisabled(offset, !available || !subtitles || !own && !twin(shownByTv())); setHidden(again, !terminal || blocked); setDisabled(again, busy);
       setLabel(again, t(failed ? 'failRetry' : 'watchAgain')); setLabel(toggle, t(playing ? 'pause' : 'play')); setIcon(toggle, playing ? ICONS.pause : ICONS.play); setText(rate, t('speed', rateName(s?.acceptedRate ?? 1))); setText(picture, t('pictureShape', t(fill ? 'pictureFill' : 'pictureOriginal')));
       setText(offset, t('captionShift', !shift ? t('shiftNone') : t(shift > 0 ? 'shiftLater' : 'shiftEarlier', Math.abs(shift) / 1000))); setText(auto, t('autoNext', t(automatic ? 'on' : 'off')));
-      presentation.update(place(), length() || video.durationMs, available && !!length(), run.label);
+      presentation.update(place(), length() || known || video.durationMs, available && !!length(), run.label);
       layer.update(!!playing, !available || preview.targetMs !== undefined);
       // Opening disables the controls: the focus waits on a usable one, then returns to where the viewer was (Pause at first).
       const active = document.activeElement as HTMLButtonElement | null; if (panel.inert) return;
@@ -263,6 +264,6 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     const stop = () => { void session?.close(); }; owner.signal.addEventListener('abort', stop, { once: true });
     owner.add('nas-session', async () => { owner.signal.removeEventListener('abort', stop); if (session && !(await session.close()).closed) throw new DomainError('unknown'); });
     const mine = onScreen.player = { leave, back }; owner.add('nas-screen', () => { if (onScreen.player === mine) delete onScreen.player; arrive(); }); owner.add('nas-timers', quiet); const timer = setInterval(update, 200); owner.add('nas-update', () => clearInterval(timer));
-    panel.dataset.initialFocusId = 'nas-toggle'; void open(first, services.from); return panel;
+    panel.dataset.initialFocusId = 'nas-toggle'; reached = services.from ?? resumeAt(); void open(first, services.from); return panel;
   });
 }
