@@ -1,16 +1,16 @@
-# PlaySofa 实施方案
+# FilmSofa 实施方案
 
 2026-12-27。状态：待确认，还没有写应用代码。标“未核实”的内容，动手前要先证实。
 
 ## 1. 要做成什么
 
-> 插上 U 盘，或者电视和 NAS 在同一个网络，打开 PlaySofa，选一部片子就能看。不用懂任何技术词。
+> 插上 U 盘，或者电视和 NAS 在同一个网络，打开 FilmSofa，选一部片子就能看。不用懂任何技术词。
 
 目标用户是坐在沙发上、只会用方向键和确认键的人。上架三星电视应用商店，能在电视上搜到并安装。
 
 ## 2. 用户会遇到什么，我们怎么做
 
-| 用户的处境 | 现在的麻烦 | PlaySofa 的做法 |
+| 用户的处境 | 现在的麻烦 | FilmSofa 的做法 |
 | --- | --- | --- |
 | 插上了存片子的 U 盘 | 要到“信号源”里去找 | 首页自动出现这个 U 盘，插上就有，拔掉就消失 |
 | 片子在 NAS 或电脑里 | DLNA、SMB、IP 地址都看不懂 | 第一次打开自动查找，只显示设备名字；技术词不出现在界面上 |
@@ -50,9 +50,9 @@
 | 第一个上架版 | 以后再做 | 不做 |
 | --- | --- | --- |
 | U 盘和移动硬盘（新写） | 在线查找字幕，改用有正式接口的字幕库 | 哔哩哔哩的任何功能 |
-| NAS 媒体服务、NAS 和电脑的共享文件夹 | DTS 声音转换（见第 6 节） | 影片库、海报抓取、账号 |
+| NAS 媒体服务、NAS 和电脑的共享文件夹 | | 影片库、海报抓取、账号 |
 | 继续观看、自动下一集、播放列表、随机播放 | 音画同步调整 | 图片和音乐浏览 |
-| 音轨、字幕（SRT、ASS、图形）、字幕偏移 | FTP、NFS、WebDAV | 下载、投屏、广告 |
+| 音轨、字幕（SRT、ASS、图形）、字幕偏移、DTS 声音转换（只用核心部分，见第 6 节） | FTP、NFS、WebDAV | 下载、投屏、广告 |
 | 0.5×–2× 倍速、画面比例 | 更多语言 | |
 
 功能参照 VLC 电视版，但名字、图标和界面都是自己的，也不使用它的代码。
@@ -68,7 +68,7 @@
 | 在美国上架要符合 FCC 的无障碍要求；官方清单里有语音朗读 [7] | 每个按钮都要能被朗读，从第一天就按这个写 |
 | 要交 4 张截图、多种尺寸的图标、界面说明文档；用到外接设备要注明 [3][5] | 图标已有矢量原稿，其余在上架阶段准备 |
 | 收集个人信息就要有英文隐私政策 [3][8] | 不收集数据，但仍会写一份，说明密码和记录只留在电视里 |
-| 三星官方规格写明 2024–2026 年电视不支持 DTS 声音 [9] | 没有转换功能时，要清楚告诉用户换音轨 |
+| 三星官方规格写明 2024–2026 年电视不支持 DTS 声音 [9] | 由应用转换；转换不了的要清楚告诉用户换音轨 |
 
 据媒体报道，新应用已不能给 2020 年及更早的电视上架 [10]，三星官方页面没有查到同样的说法。所以目标定为 2021 年起（Tizen 6.0 以上）的电视。审核要多久，官方没有写明。
 
@@ -78,9 +78,9 @@
 | --- | --- |
 | **U 盘能否直接播放：未核实。** 官方资料只写了怎样列出文件，没写怎样把 U 盘文件交给播放器；两页文档要求的权限名也不同 | 第 1 步先在真电视上试通，再写别的。不通就改为经应用内部转发，和现在播放网络共享的办法一样 |
 | **旧电视：未核实。** 现有代码只在 Tizen 10 上实测过，旧电视的浏览器内核老很多 | 按最低版本构建；没有旧电视时用三星的远程测试服务。测不过就提高最低年份 |
-| **DTS 专利和许可没有确认。** 组件还带有 MPL 和 LGPL 义务 | 首个上架版不带 DTS 转换。核实清楚后再加 |
+| **DTS 专利**：1990 年代的核心编码，查到的四项美国专利显示 2016 年到期 [12]；后来的无损和扩展部分仍有专利没到期 [13] | 只解码核心声音，扩展数据在送进解码器之前就切掉，用测试守着；转成 AC-3，它的专利据维基百科已于 2017 年到期。用开源的 FFmpeg（LGPL），上架前换成只含核心的构建，并公开源码和构建方法。不使用 DTS 标志。以上是查询结果，不是法律意见；其他国家没有查 |
 | 现在用的在线字幕接口没有公开的使用许可 | 首个上架版不带 |
-| **名字太接近**：已有应用 SofaPlay，同样是把视频放到电视上看 [11] | 上架前定名。备选：ReelSofa（还没有完整查重） |
+| **名字**：原名 PlaySofa 和苹果商店里的 SofaPlay 太接近，后者同样是把视频放到电视上看 [11] | 已改名 FilmSofa。GitHub 和苹果商店的搜索里没有同名项目；商标还没有查，上架前要查 |
 | 审核人员家里没有 NAS | 准备一个装着自制短片的 U 盘测试说明，并录一段操作视频 |
 
 ## 7. 怎么建
@@ -129,5 +129,7 @@
 9. [2026 年电视视频规格](https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2026-tv-video-specifications.html)（2024、2025 年同样注明）
 10. [SamMobile：Jellyfin 上架三星电视](https://www.sammobile.com/news/jellyfin-app-samsung-tv-launched-plex-alternative/)
 11. [SofaPlay](https://apps.apple.com/us/app/sofaplay/id684463024)
+12. [US5956674](https://patents.google.com/patent/US5956674A/en)、[US5974380](https://patents.google.com/patent/US5974380A/en)、[US5978762](https://patents.google.com/patent/US5978762A/en)、[US6487535](https://patents.google.com/patent/US6487535B1/en)
+13. [US8374858](https://patents.google.com/patent/US8374858B2/en)，显示 2030 年到期
 
 U 盘相关：[处理 USB 存储](https://developer.samsung.com/smarttv/develop/guides/data-handling/handling-usb-storages.html)、[Filesystem API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/filesystem-api.html)、[AVPlay API](https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/avplay-api.html)。
