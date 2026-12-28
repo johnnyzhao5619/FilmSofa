@@ -1,13 +1,13 @@
-import type { NasPhoto } from '../contracts/nas.ts';
+import type { Art } from '../contracts/nas.ts';
 import { photoBytes } from '../platform/nas-client.ts';
 import { formats, smallPhoto } from '../ui/photo-canvas.ts';
 import type { ResourceOwner } from './resource-owner.ts';
 const KEEP = 120, kept = new Map<string, HTMLCanvasElement>();
 /** Small pictures for the photos near the screen, one file at a time and the visible ones first; the others give their memory back. */
-export function thumbs(owner: ResourceOwner, root: HTMLElement): (box: HTMLElement, photo: NasPhoto) => void {
-  const photos = new Map<Element, NasPhoto>(), waiting = new Set<Element>(), none = new Set<string>(); let running = false;
+export function thumbs(owner: ResourceOwner, root: HTMLElement): (box: HTMLElement, photo: Art) => void {
+  const photos = new Map<Element, Art>(), waiting = new Set<Element>(), none = new Set<string>(); let running = false;
   const watch = new IntersectionObserver(seen => { for (const { target, isIntersecting } of seen) if (isIntersecting) waiting.add(target); else { waiting.delete(target); target.querySelector('canvas')?.remove(); } void work(); }, { root, rootMargin: '400px 0px' });
-  async function read(photo: NasPhoto): Promise<HTMLCanvasElement | undefined> {
+  async function read(photo: Art): Promise<HTMLCanvasElement | undefined> {
     const { signal } = owner, small = /^(JP|HEI)/.test(photo.format) && !formats.refused(photo.format) ? await smallPhoto(await photoBytes(photo.url, signal, true), false).catch(() => undefined) : undefined;
     if (small || formats.refused(photo.format)) return small; const whole = await photoBytes(photo.url, signal); try { return await smallPhoto(whole, true); } catch { formats.failed(photo.format, whole); return undefined; }
   }

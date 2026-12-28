@@ -3,6 +3,7 @@ import type { Shown } from '../media/photo-walk.ts';
 import { button, el, wire } from '../ui/dom.ts';
 import { t, type Word } from '../ui/words.ts';
 import { choose } from './dialogs.ts';
+import { chooseLimit, limitName } from './kids-time.ts';
 import { everything, filmFolders, play, trouble, type App } from './library.ts';
 import { chooseRow, framePhotos, openPhotos, rowsOf } from './photos.ts';
 import { pickDevice } from './pick.ts';
@@ -40,11 +41,11 @@ export async function startRange(app: App, owner: ResourceOwner, kind: Ready, st
 /** Going in never asks for the PIN, only the way out does; so there has to be one before, and something to watch. */
 const kidsReady = ({ store, pin }: App): boolean => pin.known && store.range('kids').places.length > 0;
 /** Children get what was ticked and nothing else until somebody enters the PIN. */
-function enterKids(app: App): void { app.store.setKids(true); void app.shell.restart(); }
+function enterKids(app: App): void { app.store.giveKids(); app.store.setKids(true); void app.shell.restart(); }
 /** From the first page, where it always is: the first time it leads to what has to be chosen. */
 export function startKids(app: App): void {
   if (!kidsReady(app)) { void app.shell.navigate({ page: 'frame', kind: 'kids' }); return; }
-  choose(app.shell, 'kids-start', t('kids'), t('kidsNote'), [[t('kidsStart'), () => enterKids(app)], [t('kidsPlaces'), () => { void app.shell.navigate({ page: 'frame', kind: 'kids' }); }], [t('cancel'), () => {}]]);
+  choose(app.shell, 'kids-start', t('kids'), t('kidsNote'), [[t('kidsStart'), () => enterKids(app)], [t('kidsTime', limitName(app)), () => chooseLimit(app, () => startKids(app))], [t('kidsPlaces'), () => { void app.shell.navigate({ page: 'frame', kind: 'kids' }); }], [t('cancel'), () => {}]]);
 }
 /** What plays from the first page: which folders, how, and one press to start. Photos make the TV a photo frame. */
 export function framePage(owner: ResourceOwner, app: App, kind: RangeKind): HTMLElement {
@@ -62,6 +63,7 @@ export function framePage(owner: ResourceOwner, app: App, kind: RangeKind): HTML
   if (kind === 'kids') line('frame-pin', t('kidsPin'), () => t(app.pin.known ? 'pinSet' : 'pinNone'), () => {
     const choosePin = () => newPin(app, () => { draw(); if (!start.disabled) start.focus(); }); if (app.pin.known) askPin(app, choosePin); else choosePin();
   });
+  if (kind === 'kids') line('frame-minutes', t('kidsMinutes'), () => limitName(app), () => chooseLimit(app, draw));
   for (const row of rowsOf(kind)) line(`frame-${row.id}`, t(row.name), () => row.label(store.range(kind)), () => chooseRow(app, row, draw, kind));
   draw(); tools.append(start); wire([[start], ...[...rows.querySelectorAll('button')].map(b => [b])]);
   node.dataset.initialFocusId = start.disabled ? 'frame-places' : 'frame-start'; node.append(el('h1', '', t(TITLES[kind])), status, tools, rows); return node;

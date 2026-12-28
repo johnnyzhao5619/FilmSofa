@@ -1,6 +1,7 @@
 import { button, el } from '../ui/dom.ts';
 import { t } from '../ui/words.ts';
 import type { App } from './library.ts';
+const IDLE_MS = 20000;
 /** Ten digits on the screen: remotes have no number keys any more. `entered` gets every four digits and answers with what is wrong, or nothing. */
 function pad(title: string, note: string, entered: (pin: string) => string): HTMLElement {
   const node = el('section', 'form pin'), status = el('p', '', note), dots = el('p', 'pin-dots'), keys = el('div', 'pin-keys'); let typed = ''; status.setAttribute('role', 'status');
@@ -16,9 +17,13 @@ export function pinQuestion(app: App, done: () => void): HTMLElement {
 /** A new PIN is entered twice. */
 export function pinChoice(app: App, done: () => void): HTMLElement {
   let first = ''; return pad(t('pinNew'), t('pinNote'), pin => {
-    if (!first) { first = pin; return t('pinAgain'); } if (pin !== first) { first = ''; return t('pinDiffers'); } if (!app.pin.set(pin)) return t('restart'); app.say(t('pinSaved')); done(); return '';
+    if (!first) { if (/^(\d)\1+$/.test(pin)) return t('pinEasy'); first = pin; return t('pinAgain'); } if (pin !== first) { first = ''; return t('pinDiffers'); } if (!app.pin.set(pin)) return t('restart'); app.say(t('pinSaved')); done(); return '';
   });
 }
-const dialog = (app: App, make: typeof pinQuestion, done: () => void) => app.shell.openModal('pin', () => make(app, () => { void app.shell.back().then(done); }));
+/** A child who got here by chance is not left alone with ten digits: after a while without a key the pictures are back. */
+const dialog = (app: App, make: typeof pinQuestion, done: () => void) => app.shell.openModal('pin', owner => {
+  const node = make(app, () => { void app.shell.back().then(done); }); if (!app.store.kids) return node;
+  let idle: ReturnType<typeof setTimeout>; const wait = () => { clearTimeout(idle); idle = setTimeout(() => { void app.shell.back(); }, IDLE_MS); }; node.addEventListener('focusin', wait); node.addEventListener('click', wait); owner.add('pin-idle', () => clearTimeout(idle)); wait(); return node;
+});
 export const askPin = (app: App, done: () => void): void => dialog(app, pinQuestion, done);
 export const newPin = (app: App, done: () => void): void => dialog(app, pinChoice, done);

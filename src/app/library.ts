@@ -86,7 +86,7 @@ function folderRun(where: Where, films: readonly NasVideo[], first: NasVideo): N
 /** A video of a folder; the next ones follow in the order on the screen. */
 export function playVideo(app: App, device: NasServer, folder: string, films: readonly NasVideo[], video: NasVideo, closed: () => void): void {
   const run = folderRun(whereIs(app, device, folder), films, video), { at } = app.store.progress(video);
-  if (app.store.view().resume !== 'ask' || !at) { play(app, video, run, closed); return; }
+  if (app.store.view().resume !== 'ask' || !at || app.store.kids) { play(app, video, run, closed); return; }
   choose(app.shell, 'resume', video.title, t('resumeAsk'), [[t('resumeFrom', clockTime(at / 1000)), () => play(app, video, run, closed, at)], [t('resumeStart'), () => play(app, video, run, closed, 0)]]);
 }
 /** Goes on with a half-watched video. Its folder is read again first: the address may have changed, and the next episode comes from it.

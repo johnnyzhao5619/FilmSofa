@@ -2,7 +2,7 @@ import { DomainError, type Language } from '../contracts/index.ts';
 import { MAX_MEDIA_MS } from '../contracts/media-limits.ts';
 import { VOD_RATES, type VodRate } from '../contracts/rates.ts';
 import { inside, nasKey, parseNasServer, parseNasVideo, RANGES_OF, type NasServer, type NasVideo, type RangeKind, type Where } from '../contracts/nas.ts';
-const DEVICES = 'filmsofa.devices.v1', VIEW = 'filmsofa.view.v1', FRAME = 'filmsofa.frame.v1', RANGES = 'filmsofa.ranges.v1', KIDS = 'filmsofa.kids.v1';
+const DEVICES = 'filmsofa.devices.v1', VIEW = 'filmsofa.view.v1', FRAME = 'filmsofa.frame.v1', RANGES = 'filmsofa.ranges.v1', KIDS = 'filmsofa.kids.v1', KIDS_TIME = 'filmsofa.kids-time.v1', KIDS_TIME_STEP_MS = 5000;
 /** What was watched, apart for everybody, for private folders and for kids mode. */
 const BOOKS = { home: ['filmsofa.positions.v1', 'filmsofa.recent.v1'], private: ['filmsofa.private-positions.v1', 'filmsofa.private-recent.v1'], kids: ['filmsofa.kids-positions.v1', 'filmsofa.kids-recent.v1'] } as const;
 export type Book = keyof typeof BOOKS;
@@ -12,10 +12,12 @@ type StorageApi = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 /** Languages a viewer can ask for, by the codes the files use. */
 export const TRACK_LANGUAGES = ['zh', 'en', 'fr', 'ja', 'ko', 'de', 'es', 'it', 'pt', 'ru'] as const;
 export type TrackLanguage = typeof TRACK_LANGUAGES[number];
+/** How long children may watch at one time; 0 is without a limit. */
+export const KIDS_MINUTES = [0, 15, 30, 45, 60, 90, 120] as const;
 export type CaptionSize = 'small' | 'medium' | 'large';
 /** What happens with a half-watched video: go on, ask first, start again (still recording), or record nothing. */
 export type NasResume = 'continue' | 'ask' | 'start' | 'off';
-export interface NasView { order: 'name' | 'date'; caption: CaptionSize; resume: NasResume; language: 'auto' | Language; /** How every video starts; what is changed while one plays is for that time only. */ rate: VodRate; sound: 'auto' | TrackLanguage; subtitles: 'auto' | 'off' | TrackLanguage; }
+export interface NasView { order: 'name' | 'date'; caption: CaptionSize; resume: NasResume; language: 'auto' | Language; /** How every video starts; what is changed while one plays is for that time only. */ rate: VodRate; sound: 'auto' | TrackLanguage; subtitles: 'auto' | 'off' | TrackLanguage; kidsMinutes: typeof KIDS_MINUTES[number]; }
 /** A chosen folder; with `film` only this one video of it. */
 export interface FramePlace extends Where { title: string; film?: NasVideo }
 export interface Range { places: FramePlace[]; order: 'shuffle' | 'albums' | 'name' }
@@ -38,7 +40,7 @@ function places(value: unknown): FramePlace[] {
 export class NasStore {
   /** The right PIN was entered and the viewer has not left the private pages since. */
   open = false;
-  constructor(private readonly storage: StorageApi | undefined) {}
+  constructor(private readonly storage: StorageApi | undefined, private readonly now: () => number = Date.now) {}
   /** Devices on the network; USB drives are only shown while they are plugged in. */
   devices(): NasServer[] { const rows = this.read(DEVICES); return Array.isArray(rows) ? rows.slice(0, KEEP_DEVICES).flatMap(row => { try { return [parseNasServer(row)]; } catch { return []; } }) : []; }
   remember(...found: NasServer[]): boolean { const known = this.devices(); return this.write(DEVICES, [...known, ...found.filter(d => !known.some(k => k.base === d.base))].slice(0, KEEP_DEVICES)); }
@@ -70,7 +72,7 @@ export class NasStore {
   erase(video: NasVideo, book: Book): void { this.drop(video, book); this.write(BOOKS[book][0], this.positions(book).filter(p => p[0] !== nasKey(video))); }
   view(): NasView {
     const v = this.read(VIEW) as Partial<NasView> | null;
-    return { order: one(v?.order, ['name', 'date']), caption: one(v?.caption, ['medium', 'small', 'large']), resume: one(v?.resume, ['continue', 'ask', 'start', 'off']), language: one(v?.language, ['auto', 'en', 'zh', 'fr', 'ja', 'ko']), rate: one(v?.rate, [1, ...VOD_RATES]), sound: one(v?.sound, ['auto', ...TRACK_LANGUAGES]), subtitles: one(v?.subtitles, ['auto', 'off', ...TRACK_LANGUAGES]) };
+    return { order: one(v?.order, ['name', 'date']), caption: one(v?.caption, ['medium', 'small', 'large']), resume: one(v?.resume, ['continue', 'ask', 'start', 'off']), language: one(v?.language, ['auto', 'en', 'zh', 'fr', 'ja', 'ko']), rate: one(v?.rate, [1, ...VOD_RATES]), sound: one(v?.sound, ['auto', ...TRACK_LANGUAGES]), subtitles: one(v?.subtitles, ['auto', 'off', ...TRACK_LANGUAGES]), kidsMinutes: one(v?.kidsMinutes, KIDS_MINUTES) };
   }
   keepView(change: Partial<NasView>): void { this.write(VIEW, { ...this.view(), ...change }); }
   frame(): Frame {
@@ -103,6 +105,15 @@ export class NasStore {
   forKids(where: Where, video?: NasVideo): boolean { return !this.hidden(where) && this.range('kids').places.some(p => p.film ? !!video && p.folder === where.folder && inside(where, p) && nasKey(p.film) === nasKey(video) : inside(where, p)); }
   get kids(): boolean { return this.read(KIDS) === true; }
   setKids(on: boolean): boolean { return this.write(KIDS, on); }
+  private spent: { day: string; ms: number } | undefined;
+  private used(): { day: string; ms: number } {
+    const day = new Date(this.now()).toDateString(), kept = this.spent ?? this.read(KIDS_TIME) as Partial<{ day: string; ms: number }> | null; return this.spent = { day, ms: kept?.day === day && Number.isFinite(kept.ms) ? kept.ms! : 0 };
+  }
+  /** What is left of the time children may watch. It stays used up after a restart, until `giveKids` or the next day. */
+  kidsLeft(): number { const { kidsMinutes } = this.view(); return kidsMinutes ? Math.max(0, kidsMinutes * 60000 - this.used().ms) : Infinity; }
+  spendKids(ms: number): void { const left = this.kidsLeft(); if (left === Infinity) return; const used = this.used(), before = used.ms; used.ms += ms; if (left <= ms || Math.floor(before / KIDS_TIME_STEP_MS) !== Math.floor(used.ms / KIDS_TIME_STEP_MS)) this.write(KIDS_TIME, { ...used, ms: Math.round(used.ms) }); }
+  /** So many minutes from now on, by default the whole time. */
+  giveKids(minutes: number = this.view().kidsMinutes): void { const used = this.used(); used.ms = (this.view().kidsMinutes - minutes) * 60000; this.write(KIDS_TIME, used); }
   private positions(book: Book): [string, number, number?][] {
     const value = this.read(BOOKS[book][0]), time = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0 && (n as number) <= MAX_MEDIA_MS;
     return Array.isArray(value) ? value.slice(0, KEEP).filter((p): p is [string, number, number?] => Array.isArray(p) && typeof p[0] === 'string' && time(p[1]) && (p[2] === undefined || time(p[2]))) : [];

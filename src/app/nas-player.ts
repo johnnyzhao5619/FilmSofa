@@ -19,6 +19,7 @@ import { createNasPlayer } from '../platform/samsung.ts';
 import { button as makeButton, clockTime } from '../ui/dom.ts';
 import { setDisabled, setHidden, setText } from '../ui/dom-write.ts';
 import { SubtitleView } from '../ui/subtitle-view.ts';
+import { tell } from '../ui/kids-art.ts';
 import { inLanguage, languageName, t } from '../ui/words.ts';
 import { ICONS, openPlayerSettings, PlayerPresentation, setIcon, setLabel } from './player-presentation.ts';
 import { openRatePicker, rateName } from './rate-picker.ts';
@@ -43,7 +44,7 @@ const SHIFT_MS = 500, SILENT = /^(?:a_)?(dts|dca|true-?hd|mlp)/i;
 /** Whether the TV's player opens files on a USB drive by itself. Samsung does not say so; once it refuses one, the rest of this run goes through the app. */
 let usbDirect = true;
 /** The player on the screen, for when the TV puts something else in front, such as its own page for a drive just plugged in. */
-export const onScreen: { player?: { leave(): void; back(): void } } = {};
+export const onScreen: { player?: { leave(): void; back(): void; playing?(): boolean; /** Of the open video. */ left?(): number } } = {};
 export function failureText(failure: MediaFailure | undefined): string {
   return t(failure?.reason === 'unsupported' ? 'failUnsupported' : failure?.reason === 'login' || failure?.reason === 'permission' ? 'failPermission' : failure?.reason === 'timeout' ? 'failTimeout' : 'failOther');
 }
@@ -135,12 +136,14 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     function goOn(): void { const was = cut; if (!was || away || busy || terminal || owner.signal.aborted) return; void open(video, reached, was.paused); kept = was.shift; }
     async function go(direction: 1 | -1, byItself = false): Promise<void> {
       if (busy || blocked || owner.signal.aborted) return;
+      if (store.kids && store.kidsLeft() <= 0) { void shell.restart(); return; } // the time was up, only this video was still to end
       busy = true; clearTimeout(skipTimer); update();
       let next: NasVideo | undefined, failed = false;
       try { next = await run.step(direction); } catch { failed = true; }
       if (owner.signal.aborted) return;
       busy = false;
       if (next) { if (!byItself) skips = 0; await open(next); return; }
+      if (byItself && !failed && store.kids) { void shell.closeOwnedBranch(owner); return; }
       const text = t(failed ? 'notReadable' : direction < 0 ? 'noPrevious' : 'noNext');
       if (byItself) terminal = failed ? text : t('allEnded'); else note = text;
       update(); goOn();
@@ -236,10 +239,13 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       retime(step); return true;
     };
     content.append(title, timeline, status, controls); const wake = makeButton('nas-show-controls', t('showControls'), () => {}); wake.className = 'vod-wake'; wake.hidden = true; panel.append(content, view.node, caption, wake);
+    const mood = document.createElement('p'); let felt: 'busy' | 'sorry' | '' = ''; if (store.kids) panel.append(mood);
     const presentation: PlayerPresentation = new PlayerPresentation(owner, panel, title, timeline, status, controls, ['nas-previous', 'nas-toggle', 'nas-next', 'nas-retry', 'nas-subtitles', 'nas-audio'],
       { preview: move, confirm: commit, target: () => preview.targetMs, stepMs },
       { openSettings: buttons => openPlayerSettings(shell, buttons, settingsKey), iconOnly: ['nas-previous', 'nas-toggle', 'nas-next'], icons: { 'nas-previous': ICONS.previous, 'nas-toggle': ICONS.pause, 'nas-next': ICONS.next, 'nas-retry': ICONS.restart, 'nas-subtitles': ICONS.subtitles, 'nas-audio': ICONS.sound } });
     const layer = new VodControls(owner, panel, content, wake, () => preview.targetMs === undefined && ready(), { toggle: () => { if (!ready()) return false; toggle.click(); return true; }, seek: direction => move(direction * stepMs()) });
+    // Children get three big buttons; sound, subtitles and speed follow what their parents chose in the settings.
+    const spare = panel.querySelector<HTMLElement>(`[data-focus-id=${store.kids ? 'player-timeline' : 'player-more'}]`); if (store.kids) for (const b of [text, audio, panel.querySelector<HTMLElement>('[data-focus-id=player-more]')!]) setHidden(b, true);
     let wanted: HTMLButtonElement | undefined = toggle, parked = panel.querySelector<HTMLElement>('[data-focus-id=player-timeline]');
     shell.modalInput(owner, {
       back() { if (preview.targetMs !== undefined) { disarm(); preview.cancel(); update(); return true; } return !bare && layer.back(); },
@@ -259,6 +265,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       if (feed && s && !s.seeking && !busy && ['playing', 'paused'].includes(s.state)) view.show(feed.script, feed.at(Math.max(0, clock.frame({ source: video.url, timeMs: s.timeMs, durationMs: length(), playing, seeking: false, buffering: !!s.buffering, rate: s.acceptedRate ?? 1 }, performance.now()) - shift)), { aspect: file?.aspect ?? 0, fill, scale: SIZE_SCALE[store.view().caption] }); else view.clear();
       setText(title, video.title);
       setText(status, [terminal || (busy || !s || ['loading', 'preparing', 'ready', 'closing'].includes(s.state) ? t('loading') : s.seeking ? t('seeking') : s.buffering ? t('buffering') : ''), terminal ? '' : silent, note].filter(Boolean).join(' · '));
+      const feels = !store.kids ? '' : terminal ? 'sorry' : busy || !s || ['loading', 'preparing', 'ready', 'closing'].includes(s.state) || s.buffering ? 'busy' : ''; if (feels !== felt) tell(mood, felt = feels);
       for (const b of [previous, following]) setDisabled(b, busy || blocked);
       // Pause stays reachable during a jump: Down from the bar would land on Previous and the next OK would change the video.
       setDisabled(toggle, !available && !(s?.seeking && !busy && !terminal)); for (const b of [audio, text]) setDisabled(b, !available);
@@ -271,12 +278,12 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       const active = document.activeElement as HTMLButtonElement | null; if (panel.inert) return;
       if (wanted && active === parked && !wanted.disabled) { const back = wanted; wanted = undefined; back.focus(); return; }
       if (active && active !== document.body && !(panel.contains(active) && (active.disabled || !!active.closest('[hidden]')))) return;
-      wanted ??= active && controls.contains(active) ? active : toggle; parked = [toggle, ...(failed ? [again] : []), following, again].find(b => !b.disabled) ?? panel.querySelector<HTMLElement>('[data-focus-id=player-more]'); parked?.focus();
+      wanted ??= active && controls.contains(active) ? active : toggle; parked = [toggle, ...(failed ? [again] : []), following, again].find(b => !b.disabled) ?? spare; parked?.focus();
     }
     panel.classList.toggle('bare', bare); document.body.classList.add('playing-media'); owner.add('nas-style', () => { document.body.classList.remove('playing-media'); services.closed?.(); });
     const stop = () => { void session?.close(); }; owner.signal.addEventListener('abort', stop, { once: true });
     owner.add('nas-session', async () => { owner.signal.removeEventListener('abort', stop); if (session && !(await session.close()).closed) throw new DomainError('unknown'); });
-    const mine = onScreen.player = { leave, back }; owner.add('nas-screen', () => { if (onScreen.player === mine) delete onScreen.player; arrive(); }); owner.add('nas-timers', quiet); const timer = setInterval(update, 200); owner.add('nas-update', () => clearInterval(timer));
+    const mine = onScreen.player = { leave, back, playing: () => media()?.state === 'playing', left: () => terminal ? 0 : Math.max(0, length() - place()) }; owner.add('nas-screen', () => { if (onScreen.player === mine) delete onScreen.player; arrive(); }); owner.add('nas-timers', quiet); const timer = setInterval(update, 200); owner.add('nas-update', () => clearInterval(timer));
     panel.dataset.initialFocusId = 'nas-toggle'; reached = services.from ?? resumeAt(); void open(first, services.from); return panel;
   });
 }

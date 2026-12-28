@@ -24,6 +24,12 @@ test('children have a list and records of their own', () => {
   const store = new NasStore(memory()), one = film('y/b'); store.observe(one, 600000, HOUR, 'y', usb); store.tick('kids', at('k')); store.tick('kids', at('y', { film: one })); assert.ok(store.forKids(at('k/deep'))); assert.ok(!store.forKids(at('y'))); assert.ok(store.forKids(at('y'), one)); assert.ok(!store.forKids(at('y'), film('y/c')));
   store.setKids(true); assert.deepEqual(store.recent(), []); store.observe(one, 900000, HOUR, 'y', usb); assert.equal(store.progress(one).at, 900000); store.setKids(false); assert.equal(store.progress(one).at, 600000); store.tick('private', at('k/deep')); assert.ok(!store.forKids(at('k/deep/er')));
 });
+test('the time for children counts down, survives a restart and starts anew when a grown-up says so or on another day', () => {
+  let now = new Date(2026, 0, 5, 18).getTime(); const data = memory(), open = () => new NasStore(data, () => now), store = open(); store.spendKids(9e6); assert.equal(store.kidsLeft(), Infinity); store.keepView({ kidsMinutes: 30 }); assert.equal(store.kidsLeft(), 1800000);
+  for (let i = 0; i < 60; i++) store.spendKids(1000); assert.equal(store.kidsLeft(), 1740000); assert.equal(open().kidsLeft(), 1740000); store.spendKids(1739500); assert.equal(store.kidsLeft(), 500); store.spendKids(1000); assert.equal(store.kidsLeft(), 0); assert.equal(open().kidsLeft(), 0);
+  store.giveKids(15); assert.equal(store.kidsLeft(), 900000); assert.equal(open().kidsLeft(), 900000); store.giveKids(); assert.equal(open().kidsLeft(), 1800000); store.spendKids(1800000); now += 12 * HOUR; assert.equal(store.kidsLeft(), 1800000, 'also while the app stays open');
+  data.setItem('filmsofa.kids-time.v1', '{"day":5,"ms":"x"}'); assert.equal(open().kidsLeft(), 1800000); data.setItem = () => { throw new Error('full'); }; store.giveKids(); store.spendKids(1800000); assert.equal(store.kidsLeft(), 0, 'also when nothing can be kept');
+});
 test('one record is taken out alone; a tick that cannot be kept is not told as kept', () => {
   const data = memory(), store = new NasStore(data); for (const name of ['y/a', 'y/b']) store.observe(film(name), 600000, HOUR, 'y', usb); store.erase(film('y/a'), 'home'); assert.deepEqual(titles(store.recent()), ['b']); assert.equal(store.progress(film('y/a')).at, 0); assert.equal(store.progress(film('y/b')).at, 600000);
   data.setItem = () => { throw new Error('full'); }; assert.equal(store.tick('private', at('y')), false); assert.deepEqual(titles(store.recent()), ['b']);

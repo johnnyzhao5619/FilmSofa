@@ -59,7 +59,7 @@
 | NAS 媒体服务、NAS 和电脑的共享文件夹 | | 影片库、海报抓取、账号 |
 | 继续观看、自动下一集、播放列表、随机播放 | 音画同步调整 | 音乐浏览 |
 | 音轨、字幕（SRT、ASS、图形）、字幕偏移、DTS 声音转换（只用核心部分，见第 6 节） | FTP、NFS、WebDAV | 下载、投屏、广告 |
-| 私密文件夹、播放范围、儿童模式（第 10 节） | 按年龄自动分级、观看时长限制 | 加密文件 |
+| 私密文件夹、播放范围、儿童模式（第 10 节） | 按年龄自动分级、每天的总时长限制 | 加密文件 |
 | 浏览照片、电子相框（第 9 节） | 照片放大、手动旋转、背景音乐 | 修图、按人脸或地点整理 |
 | 0.5×–2× 倍速、画面比例、五种语言 | | |
 
@@ -317,6 +317,42 @@ HEIC 照片由许多小块拼成，每块是一帧 HEVC。应用拆开文件，�
 - 视频库所在的设备没开机时，没有勾选文件夹的卡片每次都要等它超时才开始。
 - `docs/store` 里的截图还是旧的首页。
 
+## 12. 给孩子的界面、解锁和每次的时长
+
+2026-12-28。用户要一个更合孩子口味的儿童模式界面，并且让家长设置每次能看多久。孩子可能不识字，所以靠图画和动作引导，文字只给旁边的大人看。
+
+### 同类产品和研究，以及我们的取舍
+
+| 看到的做法 | 我们 |
+| --- | --- |
+| 孩子需要大得多的目标，界面要一看就懂，尽量不让他们按错 [33] | 一行最多三张大卡片；选中的放大、加白色粗边框，上面的小动物会点头 |
+| 5 岁以下大多不识字；按钮不能只有字，出错时用图画引导 [39] | 打开时沙发跳一跳；出错时沙发难过，旁边画着大人牵着孩子；返回和再试一次是图形按钮 |
+| 图形越花哨，3 到 5 岁的孩子越难懂 [40] | 每个图形只画一件事，不加装饰 |
+| Netflix 儿童版把孩子常看的放在最上面，用角色形象帮助还不识字的孩子 [34] | 看了一半的在最上面；没有封面的各配一只小动物 |
+| Netflix 儿童版的“神秘盒子”帮孩子挑一部 [35] | 沙发递出一个礼物盒，按它就从勾选的内容里随机放一个 |
+| 可点的东西太多，效果反而差 [36] | 首页只有沙发、卡片和右上角小小的“家长”；去掉个数、刷新、更多等按钮 |
+| YouTube Kids 的家长入口是一个小锁，里面有计时器 [23][37] | 右上角小锁加“家长”，要输密码 |
+| 影片库把图片放在视频旁边：和视频同名，或叫 `poster.jpg` [41] | U 盘和共享文件夹里有这样的图片就当封面，没有才用小动物 |
+| Google TV 到时间前倒数提醒几次，再显示“时间到”；家长在那个画面输密码加时间 [38] | 到时间沙发睡着，家长输密码可以再给时间。**不照搬倒数提醒**，见下一行 |
+| 华盛顿大学请家长记日记：提前两分钟提醒，孩子反而更难过；在一集自然结束时停下最容易 [42]。人数不多，只作参考 | 播放中不弹提醒。时间到了，10 分钟内能放完的先放完，不再接下一个 |
+| 不识数字的孩子能看懂一个慢慢变小的圆 [43] | 右上角一个越来越小的太阳。播放时平时不显示，按出控制栏、暂停或剩 5 分钟时才显示 |
+
+### 怎么做的
+
+- **播放器**只留上一个、暂停、下一个和进度条。字幕、声音语言和速度跟随家长在“设置”里选的默认值。一个文件夹放完就回到图画那一页。
+- **不让孩子碰到文字问题**：家长设了“每次都问从哪儿接着看”，在儿童模式里也直接接着看；退出应用的问题画成醒着和睡着的两张沙发。
+- **每次看多久**：不限时（默认）、15、30、45、60、90、120 分钟。进入儿童模式的面板和“儿童模式”设置页都能改。
+- **怎么算时间**：只算真正在播放的时间，暂停、选片、切到别的应用都不算。家长进入儿童模式时、家长再给时间时和每天第一次用时重新算；关掉应用再打开，接着算。
+- **到时间**：还要很久才放完的视频会停下并记住位置，之后可以接着看。多放的时间加起来不超过 10 分钟，倒回去重看也一样。
+- **解锁**：输密码以后，没有限时就直接退出儿童模式；有限时可以选退出、再给 15 分钟，或再给一整次。
+- **密码**：不能是四个一样的数字，因为孩子连按确认键就会打开。以前设的不受影响。孩子误点进密码页，20 秒没有动作就自己回到图画页。
+
+### 还没做的
+
+- 没有在真电视上试过，也没有请孩子试过。
+- 旁边没有图片的视频只有小动物；要从视频里取画面才行。
+- 没有语音提示，也没有按星期或按就寝时间的限制。
+
 ## 资料
 
 1. [成为卖家](https://developer.samsung.com/tv-seller-office/guides/membership/becoming-seller-office-member.html)
@@ -351,5 +387,16 @@ HEIC 照片由许多小块拼成，每块是一帧 HEVC。应用拆开文件，�
 30. [三星：设计原则](https://developer.samsung.com/tv/design/design-principles)、[界面检查清单](https://developer.samsung.com/smarttv/design/ux-checklist.html)
 31. [Nielsen Norman Group：逐步展开](https://www.nngroup.com/articles/progressive-disclosure/)
 32. [Infuse 论坛：每集之间保留声音和字幕](https://community.firecore.com/t/audio-and-subtitle-track-persistence-between-episodes-apple-tv-plex/61077)
+33. Nielsen Norman Group：[孩子的动作能力](https://www.nngroup.com/articles/children-ux-physical-development/)、[孩子的认知](https://www.nngroup.com/articles/kids-cognition/)
+34. [TechCrunch：Netflix 儿童用户的新样子（2021）](https://techcrunch.com/2021/04/13/netflix-gives-its-kids-profiles-a-visual-upgrade/amp/)
+35. [TechCrunch：Netflix 重新设计儿童用户（2025）](https://techcrunch.com/2025/10/28/netflix-launches-redesigned-profiles-for-kids)
+36. 芝麻街的儿童应用设计建议，转述：[Joan Ganz Cooney Center](https://joanganzcooneycenter.org/?p=19607)、[AppleInsider](https://appleinsider.com/articles/12/12/24/sesame-workshop-wants-to-improve-ipad-apps-for-kids-with-free-developer-guidelines)
+37. [YouTube Kids：计时器](https://support.google.com/youtubekids/answer/6130558)
+38. Google TV：[儿童用户介绍](https://blog.google/products-and-platforms/platforms/google-tv/kids-profiles/)、[家长控制](https://support.google.com/googletv/answer/10070481?hl=en)
+39. [Google：给孩子设计应用](https://developers.google.com/building-for-kids/designing-engaging-apps)
+40. [华盛顿大学：学龄前孩子能不能看懂界面图形（论文）](https://faculty.washington.edu/alexisr/HiddenSymbols.pdf)
+41. [Kodi：每集的图片](https://kodi.wiki/view/Artwork/Episode)
+42. 华盛顿大学：[提前提醒让孩子更难过](https://www.washington.edu/news/2016/05/05/two-minute-warnings-make-kids-screen-time-tantrums-worse/)
+43. 科罗拉多大学丹佛分校：[看得见的计时器](https://www.ucdenver.edu/center-for-innovative-design-and-engineering/community-engagement/adapt-to-impact/adapt-to-impact-technical-assistance-resource-directory/behavior-and-cognition/using--visual-timers--to-support--transitions)
 
 U 盘相关：[处理 USB 存储](https://developer.samsung.com/smarttv/develop/guides/data-handling/handling-usb-storages.html)、[Filesystem API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/filesystem-api.html)、[AVPlay API](https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/avplay-api.html)。

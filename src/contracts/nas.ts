@@ -8,7 +8,9 @@ export const NAS_ROOT = '0';
 export const NAS_XML_LIMIT = 8 * 1024 * 1024;
 export interface NasServer { base: string; control: string; name: string; }
 export interface NasFolder { kind: 'folder'; id: string; title: string; }
-export interface NasVideo { kind: 'video'; id: string; title: string; url: string; durationMs: number; resolution: string; format: string; /** Cover address, or nothing. */ picture: string; /** When the file was added, sortable text, or nothing. */ date: string; /** Subtitle files that lie beside it; `name` is what their name adds to the video's. */ beside?: { url: string; name: string }[]; }
+/** A picture file; photos have it, and videos when one lies beside them. */
+export interface Art { url: string; format: string }
+export interface NasVideo { kind: 'video'; id: string; title: string; url: string; durationMs: number; resolution: string; format: string; /** Cover address, or nothing. */ picture: string; /** When the file was added, sortable text, or nothing. */ date: string; /** Subtitle files that lie beside it; `name` is what their name adds to the video's. */ beside?: { url: string; name: string }[]; /** The picture named after it, and the one of its whole folder. */ cover?: Art; poster?: Art; }
 export interface NasPhoto { kind: 'photo'; id: string; title: string; url: string; format: string; /** Address of a small copy, or nothing. */ picture: string; date: string; }
 export type NasEntry = NasFolder | NasVideo | NasPhoto;
 export interface NasListing { entries: NasEntry[]; returned: number; total: number; }
@@ -72,11 +74,13 @@ const WORDS = /^(.*?)\.(srt|ass|ssa)$/i, MAX_BESIDE = 8;
 export const PHOTOS = /\.(jpe?g|jpe|jfif|png|gif|webp|bmp|heic|heif|avif)$/i;
 /** Posters and the like that film libraries put beside their films. */
 const ARTWORK = /(^|[-._ ])(poster|fanart|backdrop|banner|landscape|thumb|clearlogo|clearart|disc)\d*\.\w+$|^(folder|cover|logo)\.\w+$/i;
+const OF_VIDEO = /^([-._ ](thumb|poster|cover|landscape|fanart))?$/i, OF_FOLDER = /^(poster|folder|cover)\.\w+$/i;
 /** Folders, videos and photos of one folder, each video with the subtitle files named after it; everything else, and the system's own folders, stay out. */
 export function parseShareEntries(rows: unknown, base: string, folder: string): NasEntry[] {
   if (!Array.isArray(rows)) throw new DomainError('invalid');
   const files = rows.flatMap((row: { name?: unknown; folder?: unknown } | null) => { const name = row?.name; return typeof name !== 'string' || !name || name.length > 255 || /[/\\\u0000]/.test(name) || /^([@#$.]|System Volume Information$)/.test(name) ? [] : [{ name, folder: row!.folder === true }]; });
   const address = (id: string) => fileUrl(`${base}/${id.split('/').map(encodeURIComponent).join('/')}`, base), texts = files.filter(f => !f.folder && WORDS.test(f.name)), films = files.some(f => !f.folder && (FILMS.test(f.name) || /\.nfo$/i.test(f.name)));
+  const art = files.filter(f => !f.folder && PHOTOS.test(f.name)), artOf = (f: { name: string } | undefined): Art | undefined => f && { url: address(folder ? `${folder}/${f.name}` : f.name), format: PHOTOS.exec(f.name)![1]!.toUpperCase() }, poster = artOf(art.find(f => OF_FOLDER.test(f.name))), single = files.filter(f => !f.folder && FILMS.test(f.name)).length === 1;
   return files.flatMap(({ name, folder: inner }): NasEntry[] => {
     const id = folder ? `${folder}/${name}` : name, title = plain(name, 300); if (id.length > 1024 || !title) return [];
     if (inner) return [{ kind: 'folder', id, title }];
@@ -85,7 +89,8 @@ export function parseShareEntries(rows: unknown, base: string, folder: string): 
     const type = FILMS.exec(name)?.[1]; if (!type) return [];
     const stem = name.slice(0, -type.length - 1).toLowerCase(), beside = texts.filter(f => { const text = f.name.toLowerCase(); return text.startsWith(stem) && /^[ ._-]/.test(text.slice(stem.length)); }).slice(0, MAX_BESIDE)
       .map(f => ({ url: address(folder ? `${folder}/${f.name}` : f.name), name: plain(WORDS.exec(f.name)![1]!.slice(stem.length).replace(/^[ ._-]+/, ''), 60) }));
-    return [{ kind: 'video', id, title: title.slice(0, -type.length - 1) || title, url: address(id), durationMs: 0, resolution: '', format: type.toUpperCase(), picture: '', date: '', ...(beside.length ? { beside } : {}) }];
+    const cover = artOf(art.find(f => { const text = f.name.replace(PHOTOS, '').toLowerCase(); return text.startsWith(stem) && OF_VIDEO.test(text.slice(stem.length)); })) ?? (single ? poster : undefined);
+    return [{ kind: 'video', id, title: title.slice(0, -type.length - 1) || title, url: address(id), durationMs: 0, resolution: '', format: type.toUpperCase(), picture: '', date: '', ...(beside.length ? { beside } : {}), ...(cover ? { cover } : {}), ...(poster ? { poster } : {}) }];
   });
 }
 export function nasDescriptionUrl(base: string): string { const port = new URL(nasUrl(base)).port; return nasUrl(DESCRIPTIONS[port]!, base); }
@@ -159,7 +164,7 @@ export const nasKey = (video: NasVideo): string => `${video.title}|${video.durat
 export function parseNasVideo(value: unknown, base: string): NasVideo {
   const v = value as Partial<NasVideo> | null, text = (raw: unknown, max: number) => { if (typeof raw !== 'string' || raw.length > max) throw new DomainError('invalid'); return raw; };
   if (!v || typeof v !== 'object' || !v.id || !v.title || !Number.isSafeInteger(v.durationMs) || v.durationMs! < 0 || v.durationMs! > MAX_MEDIA_MS) throw new DomainError('invalid');
-  return { kind: 'video', id: text(v.id, 1024), title: text(v.title, 300), url: nasUrl(text(v.url, 8192), base), durationMs: v.durationMs!, resolution: text(v.resolution, 16), format: text(v.format, 16), picture: v.picture ? nasUrl(text(v.picture, 2048), base) : '', date: text(v.date, 32) };
+  return { kind: 'video', id: text(v.id, 1024), title: text(v.title, 300), url: nasUrl(text(v.url, 8192), base), durationMs: v.durationMs!, resolution: text(v.resolution, 16), format: text(v.format, 16), picture: v.picture ? nasUrl(text(v.picture, 2048), base) : '', date: text(v.date, 32), ...(v.cover ? { cover: { url: nasUrl(text(v.cover.url, 8192), base), format: text(v.cover.format, 16) } } : {}) };
 }
 const RANK = { folder: 0, video: 1, photo: 2 };
 /** Folders first, then videos, then photos, each in the order a person expects (第2集 before 第10集). */

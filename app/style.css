@@ -116,8 +116,6 @@ button:focus progress::-webkit-progress-value { background: var(--night); }
 .play-words { min-width: 0; }
 .play .row-name { display: block; font-weight: 700; }
 .play .row-note { display: block; margin: 0; font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kids .tools { margin-top: 36px; }
-.kids .tiles + .tiles { margin-top: 28px; }
 .page > .film { margin-top: 36px; }
 .hints { margin-top: 34px; }
 .hint { display: flex; align-items: center; margin-bottom: 26px; }
@@ -224,3 +222,104 @@ button:focus progress::-webkit-progress-value { background: var(--night); }
 .photo-clock { font-size: 84px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .photo-about { font-size: 30px; }
 .showing-photos #notice.seen { display: none; }
+
+/* kids mode: the same room by day. Big cushions in six colours, one sofa that looks at what is chosen, almost no text. */
+.for-kids { --night: #1a5cab; --seat: #14478a; --frame: #2a72c8; --lamp: #ffd84d; --amber: #ffd84d; --paper: #ffffff; --dusk: #d3e6ff; --film: #0f3568; --ink: #14213d; }
+.for-kids button { border-radius: 38px; }
+.for-kids button:focus { color: var(--ink); }
+.for-kids .vod-picker button { background: var(--frame); }
+.for-kids .vod-picker button:focus { background: var(--lamp); }
+.kids { padding-top: 36px; background: radial-gradient(ellipse 1500px 300px at 50% 100%, #2769bd 99.6%, transparent) no-repeat; }
+.kids > h1 { display: inline-block; max-width: 1000px; margin-right: 40px; font-size: 64px; line-height: 150px; vertical-align: top; }
+.kids-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 34px; }
+.kids-pick, .kids-pick:focus { display: flex; align-items: center; min-height: 0; padding: 0; background: transparent; }
+.sofa { flex: none; width: 238px; height: 171px; stroke: none; transform-origin: 50% 100%; transition: transform .18s ease-out; }
+.sofa-look { transition: transform .22s ease-out; }
+.sofa-eyes { transform-origin: 120px 58px; animation: blink 6s infinite; }
+@keyframes blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(.08); } }
+.kids-pick:focus .sofa { transform: scale(1.08); }
+.kids-bubble { position: relative; margin-left: 34px; display: flex; align-items: center; padding: 20px 44px 20px 36px; border-radius: 44px; background: var(--paper); color: var(--ink); }
+.kids-bubble::before { content: ""; position: absolute; left: -22px; top: 50%; margin-top: -18px; border: 18px solid transparent; border-left-width: 0; border-right: 26px solid var(--paper); }
+.kids-pick:focus .kids-bubble { background: var(--lamp); }
+.kids-pick:focus .kids-bubble::before { border-right-color: var(--lamp); }
+.kids-help { white-space: nowrap; font-size: 32px; }
+.gift { width: 108px; height: 108px; margin-right: 26px; stroke: none; }
+.kids-pick:focus .gift { animation: nod 1.6s ease-in-out infinite; }
+.sofa-sorry { display: none; }
+.sorry .sofa-sorry { display: inline; }
+@keyframes nod { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-6px); } }
+@keyframes hop { 0%, 60%, 100% { transform: none; } 15% { transform: scale(1.06, .92); } 35% { transform: translateY(-38px) scale(.97, 1.04); } }
+@keyframes appear { to { opacity: 1; } }
+/* the time that is left: a sun that gets smaller */
+.kids-sun { position: fixed; z-index: 0; top: 44px; right: 330px; width: 92px; height: 92px; visibility: hidden; }
+.kids-sun.seen { visibility: visible; }
+.kids-sun svg { display: block; width: 100%; height: 100%; stroke: none; stroke-linecap: butt; }
+.playing-media .kids-sun { z-index: 2; right: 96px; }
+.kids-leave { display: flex; align-items: center; margin-top: 8px; font-size: 28px; background: transparent; color: var(--dusk); }
+.kids-leave svg { width: 32px; height: 32px; margin-right: 12px; }
+.kids > .tools { display: inline-block; margin-bottom: 20px; vertical-align: top; }
+.kids > .tools .kids-pick { display: inline-flex; }
+.kids > .tools .sofa { width: 209px; height: 150px; }
+.kids > .tools .kids-bubble { padding-top: 12px; padding-bottom: 12px; }
+.for-kids .kids-round { width: 120px; height: 120px; min-height: 0; margin: 15px 40px 0 0; padding: 0; border-radius: 50%; vertical-align: top; }
+.kids-round { background: var(--frame); }
+.kids-round svg { display: block; width: 68px; height: 68px; margin: 0 auto; }
+/* what happens now, in the middle of the screen: nothing moves away for it */
+.kids > .status, .vod-panel > .status { position: fixed; z-index: 3; top: 50%; left: 50%; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; width: 760px; min-height: 0; margin: 0; padding: 48px 48px 36px; border-radius: 60px; transform: translate(-50%, -50%); background: var(--paper); color: var(--ink); font-size: 30px; line-height: 1.4; text-align: center; opacity: 0; animation: appear .2s .4s forwards; box-shadow: 0 24px 60px 10px #0b2b5599; }
+.kids > .status:empty, .vod-panel > .status:empty { display: none; }
+.kids > .status.sorry, .vod-panel > .status.sorry { opacity: 1; animation: none; }
+.vod-panel > .status.busy { background: transparent; color: var(--paper); box-shadow: none; }
+.status > span { width: 100%; margin-top: 24px; }
+.status.busy > .sofa { animation: hop 1.1s ease-in-out infinite; }
+.grown-up { width: 171px; height: 171px; margin-left: 48px; stroke: none; }
+.kids > .film { margin: 0 0 34px; }
+.kids > .film h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.kid-cards { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 34px; }
+.kid-cards:empty { display: none; }
+.kid-cards + .kid-cards { margin-top: 34px; }
+.kid-card, .kid-card:focus { min-width: 0; padding: 14px 14px 16px; color: var(--ink); background: #ffb02e; transition: transform .18s ease-out; }
+.kid-card[data-look="1"] { background: #ff8a70; }
+.kid-card[data-look="2"] { background: #7ddf8f; }
+.kid-card[data-look="3"] { background: #ff9fc6; }
+.kid-card[data-look="4"] { background: #6fd3ff; }
+.kid-card[data-look="5"] { background: #c3a6ff; }
+.kid-card:focus { position: relative; z-index: 1; transform: scale(1.05); box-shadow: 0 0 0 10px var(--paper), 0 24px 40px 6px #0b2b5599; }
+.kid-cover { position: relative; display: block; height: 240px; border-radius: 28px; overflow: hidden; }
+.kid-cover img, .kid-cover canvas { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.animal { position: absolute; top: 12px; left: 50%; width: 220px; height: 220px; margin-left: -110px; stroke: none; }
+.kid-card:focus .animal { animation: nod 1.6s ease-in-out infinite; }
+.kid-card.seen .kid-cover::after { content: "\2605"; position: absolute; z-index: 2; top: 12px; left: 16px; width: 64px; height: 64px; border-radius: 50%; background: var(--paper); color: #ff9f1c; font-size: 46px; line-height: 60px; text-align: center; }
+.few .kid-cover { height: 430px; }
+.few .animal { top: 30px; width: 370px; height: 370px; margin-left: -185px; }
+.kid-play { position: absolute; z-index: 2; right: 16px; bottom: 16px; width: 72px; height: 72px; border-radius: 50%; background: var(--paper); }
+.kid-play svg { position: absolute; top: 14px; left: 14px; width: 44px; height: 44px; fill: var(--ink); stroke: none; }
+.kid-cover progress { position: absolute; z-index: 2; left: 18px; bottom: 4px; width: 380px; height: 20px; border-radius: 10px; }
+.kid-card progress::-webkit-progress-bar, .kid-card:focus progress::-webkit-progress-bar { background: #14213d80; }
+.kid-card progress::-webkit-progress-value, .kid-card:focus progress::-webkit-progress-value { background: var(--paper); }
+.kid-card .row-name { display: block; margin: 12px 14px 0; font-size: 36px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.for-kids .tv-player-badge { display: none; }
+.for-kids .tv-player-primary { justify-content: center; }
+.for-kids .tv-player-primary button, .for-kids .tv-player-primary [data-focus-id="nas-next"] { margin: 0 22px; }
+.for-kids .tv-player-primary .tv-icon-only { width: 120px; height: 120px; border-radius: 50%; background: var(--frame); }
+.for-kids .tv-player-primary .tv-icon-only svg { width: 60px; height: 60px; }
+.for-kids .tv-player-primary [data-focus-id="nas-toggle"] { width: 156px; height: 156px; background: var(--paper); color: var(--ink); }
+.for-kids .tv-player-primary [data-focus-id="nas-toggle"] svg { width: 80px; height: 80px; }
+.for-kids .tv-player-primary button:focus, .for-kids .tv-player-primary [data-focus-id="nas-toggle"]:focus { background: var(--lamp); color: var(--ink); }
+.for-kids .tv-player-seek progress, .for-kids .tv-player-seek:focus progress { height: 20px; margin: 0; border-radius: 10px; }
+.for-kids .tv-player-seek::after { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+/* the time is up: the light is off and the sofa sleeps */
+.kids-rest { display: flex; flex-direction: column; align-items: center; padding-top: 170px; background-color: #0b2347; background-image: radial-gradient(ellipse 1500px 300px at 50% 100%, #12315f 99.6%, transparent); text-align: center; }
+.kids-rest .sofa { width: 520px; height: 373px; margin-bottom: 56px; }
+.kids-rest > h1 { max-width: 1600px; margin: 0; line-height: 1.25; }
+.kids-rest .kids-leave { margin-top: 76px; }
+.asleep .sofa-eyes { animation: none; }
+/* leave the app? */
+.kids-exit { top: 0; left: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; width: 100%; height: 100%; background: #0b2347e6; }
+.kids-exit h2 { width: 100%; margin-bottom: 48px; text-align: center; }
+.kids-exit button, .kids-exit button:focus { width: 560px; margin: 0 30px; padding: 60px 30px 40px; border-radius: 60px; text-align: center; }
+.kids-exit button { background: var(--frame); }
+.kids-exit button[data-focus-id="exit-0"] { background: #12315f; }
+.kids-exit button:focus { background: var(--lamp); }
+.kids-exit .sofa { display: block; width: 380px; height: 273px; margin: 0 auto 32px; }
+.for-kids #feedback { padding: 26px 48px; border-radius: 40px; font-size: 38px; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .sofa-eyes, .animal, .gift, .status.busy > .sofa { animation: none !important; } .sofa, .sofa-look, .kid-card { transition: none; } }
