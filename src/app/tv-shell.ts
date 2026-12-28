@@ -81,6 +81,8 @@ export class TvShell {
     if (replace) this.navigation.replace(route, this.anchor()); else this.navigation.push(route, this.anchor());
     await this.render();
   }
+  /** Back to the first page, with nothing behind it. */
+  async restart(): Promise<void> { this.assertUsable(); this.navigation.reset(); await this.render(); }
   private async render(): Promise<void> {
     const epoch = ++this.epoch;
     const closing = this.drainPage(); this.message(t('opening'), true);

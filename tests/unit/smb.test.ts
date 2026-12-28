@@ -128,6 +128,8 @@ test('the share worker reads pieces of the playing file through one open file an
     assert.deepEqual([count('open'), count('close')], [1, 0]);
     assert.equal((await ask({ kind: 'read', path: 'SampleDisk/none.mkv', at: 0, length: 10 })).issue, 'missing'); assert.equal(((await ask({ kind: 'read', path, at: 5, length: 5 })).value as Uint8Array).length, 5);
     server.dropAll(); assert.equal(((await ask({ kind: 'read', path, at: 5, length: 5 })).value as Uint8Array).length, 5); // the NAS closed an idle connection
+    const before = [count('open'), count('close')], whole = await Promise.all([ask({ kind: 'file', path, limit: FILM.length, whole: true }), ask({ kind: 'file', path, limit: 100, whole: false }), ask({ kind: 'file', path, limit: FILM.length - 1, whole: true })]); // a photo, its start, and one that is too large
+    assert.equal(Buffer.compare(Buffer.from(whole[0]!.value as Uint8Array), FILM), 0); assert.deepEqual(Buffer.from(whole[1]!.value as Uint8Array), FILM.subarray(0, 100)); assert.equal(whole[2]!.issue, 'unsupported'); assert.equal(count('open') - before[0]!, count('close') - before[1]!); assert.ok(count('close') > before[1]!);
     const closed = count('close'); await ask({ kind: 'stop' }); for (let i = 0; i < 100 && count('close') === closed; i++) await new Promise(r => setTimeout(r, 5)); assert.equal(count('close'), closed + 1);
   });
 });

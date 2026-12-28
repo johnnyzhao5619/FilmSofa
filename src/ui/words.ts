@@ -1,4 +1,8 @@
-/** Every text the viewer sees, in Chinese and in English. `{0}` is filled in; `one|many` picks by the first value. */
+import type { Language } from '../contracts/index.ts';
+import { FR } from './words-fr.ts';
+import { JA } from './words-ja.ts';
+import { KO } from './words-ko.ts';
+/** Every text the viewer sees, in Chinese and in English; the other languages have a file each. `{0}` is filled in; `one|many` picks by the first value. */
 const WORDS = {
   // general
   back: ['返回', 'Back'], retry: ['再试一次', 'Try again'], cancel: ['取消', 'Cancel'], on: ['开', 'On'], off: ['关', 'Off'],
@@ -15,7 +19,7 @@ const WORDS = {
   watchedTo: ['看到 {0}', 'Watched to {0}'], watched: ['看过了', 'Watched'], left: ['还剩 {0}', '{0} left'],
   gone: ['这个视频已经不在原来的地方了', 'This video is no longer where it was'], usbGone: ['找不到这个 U 盘。请重新插好，再试一次', 'The USB drive is not there. Plug it in again, then try again'],
   // files
-  folders: ['{0} 个文件夹', '1 folder|{0} folders'], videos: ['{0} 个视频', '1 video|{0} videos'], reading: ['正在读取 {0} / {1}', 'Reading {0} of {1}'], noVideos: ['这里没有视频', 'There are no videos here'],
+  folders: ['{0} 个文件夹', '1 folder|{0} folders'], videos: ['{0} 个视频', '1 video|{0} videos'], reading: ['正在读取 {0} / {1}', 'Reading {0} of {1}'], noVideos: ['这里没有视频', 'There are no videos here'], empty: ['这里没有视频和照片', 'There are no videos or photos here'],
   random: ['随机播放', 'Shuffle'], randomSearch: ['正在随机挑选…', 'Picking a video…'], refresh: ['刷新', 'Refresh'], byName: ['按名称排', 'Sorted by name'], byDate: ['最新的在前', 'Newest first'], otherUser: ['换一个用户登录', 'Sign in as someone else'],
   noPlayer: ['这台设备没有可用的播放器', 'This device has no video player'], folder: ['文件夹 {0}', 'Folder {0}'],
   errLogin: ['需要用户名和密码', 'A user name and password are needed'], errPermission: ['这个用户没有权限打开这个文件夹', 'This user may not open this folder'], errTimeout: ['设备没有回应，硬盘可能刚从休眠中醒来，请再试一次', 'The device did not answer. Its disk may be waking up; try again'], errUnsupported: ['电视连不上这种共享，请换一种共享方式', 'The TV cannot use this kind of sharing'], errNetwork: ['连不上这台设备。请确认它开着，并且和电视在同一个网络', 'The device cannot be reached. Check that it is on and on the same network as the TV'],
@@ -26,8 +30,8 @@ const WORDS = {
   signIn: ['登录 {0}', 'Sign in to {0}'], signInNote: ['输入这台设备自己的用户名和密码。', 'Enter the user name and password of this device.'], user: ['用户名', 'User name'], password: ['密码', 'Password'], remember: ['记住登录：{0}', 'Remember sign-in: {0}'], rememberNote: ['用户名和密码会加密保存在这台电视里。', 'The user name and password are kept encrypted on this TV.'], forgetNote: ['关闭应用后就忘掉，下次需要重新输入。', 'They are forgotten when the app closes.'], wrong: ['用户名或密码不对', 'The user name or password is wrong'], notKept: ['没能保存密码，下次打开应用需要重新输入', 'The password could not be saved; you will need it again next time'],
   // settings
   language: ['语言', 'Language'], languageAuto: ['跟随电视', 'Same as the TV'], resume: ['看过一半的视频', 'Half-watched videos'], resumeContinue: ['从上次的位置继续', 'Continue where I stopped'], resumeAskFirst: ['每次先问我', 'Ask me each time'], resumeAlways: ['总是从头播放', 'Always start from the beginning'], resumeOff: ['不记录', 'Do not remember'],
-  clear: ['清除观看记录', 'Clear watch history'], clearNote: ['会删除所有“看到哪里”和“继续观看”。视频文件不受影响。', 'Removes every saved position and the Continue watching row. Your video files are not touched.'], clearYes: ['清除', 'Clear'], cleared: ['已清除观看记录', 'Watch history cleared'], manage: ['管理设备', 'Manage devices'], manageNote: ['选一台设备把它移除。', 'Choose a device to remove it.'], manageNone: ['还没有添加网络设备。U 盘插上就会自动出现。', 'No network devices yet. USB drives appear by themselves.'], remove: ['移除 {0}？', 'Remove {0}?'], removeNote: ['保存的密码和它的“继续观看”会一起删除。设备上的文件不受影响。', 'Its saved password and Continue watching entries go too. Files on the device are not touched.'], removeYes: ['移除', 'Remove'], removed: ['已移除 {0}', '{0} removed'],
-  about: ['关于', 'About'], version: ['版本 {0}', 'Version {0}'], aboutText: ['FilmSofa 播放你自己的视频：U 盘、NAS，以及电脑共享的文件夹。它只读取，不会修改你的文件；不收集任何数据，密码和观看记录只留在这台电视上。', 'FilmSofa plays your own videos from USB drives, a NAS and folders shared by a computer. It only reads and never changes your files. It collects no data; passwords and watch history stay on this TV.'], aboutSource: ['开源软件，MIT 许可证。源代码和第三方许可证：github.com/johnnyzhao5619/FilmSofa', 'Open source under the MIT License. Source code and third-party licenses: github.com/johnnyzhao5619/FilmSofa'],
+  clear: ['清除观看记录', 'Clear watch history'], clearNote: ['会删除“看到哪里”和“继续观看”。视频文件不受影响。', 'Removes the saved positions and the Continue watching row. Your video files are not touched.'], clearYes: ['清除', 'Clear'], cleared: ['已清除观看记录', 'Watch history cleared'], manage: ['管理设备', 'Manage devices'], manageNote: ['选一台设备把它移除。', 'Choose a device to remove it.'], manageNone: ['还没有添加网络设备。U 盘插上就会自动出现。', 'No network devices yet. USB drives appear by themselves.'], remove: ['移除 {0}？', 'Remove {0}?'], removeNote: ['保存的密码和它的“继续观看”会一起删除。设备上的文件不受影响。', 'Its saved password and Continue watching entries go too. Files on the device are not touched.'], removeYes: ['移除', 'Remove'], removed: ['已移除 {0}', '{0} removed'],
+  about: ['关于', 'About'], version: ['版本 {0}', 'Version {0}'], aboutText: ['FilmSofa 播放你自己的视频和照片：U 盘、NAS，以及电脑共享的文件夹。它只读取，不会修改你的文件；不收集任何数据，密码和观看记录只留在这台电视上。', 'FilmSofa plays your own videos and photos from USB drives, a NAS and folders shared by a computer. It only reads and never changes your files. It collects no data; passwords and watch history stay on this TV.'], aboutSource: ['开源软件，MIT 许可证。源代码和第三方许可证：github.com/johnnyzhao5619/FilmSofa', 'Open source under the MIT License. Source code and third-party licenses: github.com/johnnyzhao5619/FilmSofa'],
   // player
   previous: ['上一个', 'Previous'], pause: ['暂停', 'Pause'], play: ['播放', 'Play'], next: ['下一个', 'Next'], subtitles: ['字幕', 'Subtitles'], sound: ['声音', 'Sound'], playlist: ['播放列表', 'Playlist'], playlistAt: ['播放列表 {0} / {1}', 'Playlist {0} of {1}'], watchAgain: ['再看一遍', 'Play again'], showControls: ['显示播放控制', 'Show the controls'],
   speed: ['播放速度：{0}', 'Speed: {0}'], speedTitle: ['播放速度', 'Playback speed'], speedNormal: ['正常', 'Normal'], speedNote: ['选好后立即生效', 'Takes effect at once'], speedUnsupported: ['这个视频不能用这个速度', 'This video cannot play at that speed'], speedBusy: ['现在不能改变速度，请稍后再试', 'The speed cannot be changed right now'],
@@ -40,23 +44,45 @@ const WORDS = {
   notReadable: ['暂时读不到这台设备，请稍后再试', 'The device cannot be read right now. Try again later'], noPrevious: ['前面没有视频了', 'This is the first video'], noNext: ['后面没有视频了', 'This is the last video'],
   track: ['第 {0} 条', 'Track {0}'], surround: ['环绕声', 'Surround'], maySilent: ['{0}（电视可能放不出）', '{0} (may be silent on this TV)'], noSound: ['电视可能放不出这个视频的声音。打开“声音”，换一条试试', 'The TV may not play this video’s sound. Open Sound and try another track'], noSoundShare: ['电视可能放不出这个视频的声音。从同一台设备的“共享文件夹”打开它，就会有声音', 'The TV may not play this video’s sound. Open it from Shared folders on the same device to hear it'], soundNone: ['这个视频只有一条声音', 'This video has only one sound track'], soundMissing: ['这个视频的声音电视放不出来', 'The TV cannot play this video’s sound'],
   subtitlesReading: ['正在读取字幕，请稍后再打开', 'Reading the subtitles. Open this again in a moment'], subtitlesOff: ['不显示字幕', 'No subtitles'], subtitlesNone: ['这个视频没有字幕。把同名的字幕文件放在视频旁边，下次就会出现', 'This video has no subtitles. Put a subtitle file with the same name beside it and it will show up here'], hiddenSound: ['还有 {0} 条声音电视放不出来', '1 more track cannot be played by this TV|{0} more tracks cannot be played by this TV'], hiddenSubtitles: ['还有 {0} 条字幕显示不了', '1 more subtitle cannot be shown|{0} more subtitles cannot be shown'], switchBusy: ['请在播放时切换', 'Switch while the video is playing'], switchRefused: ['电视没有接受这次切换', 'The TV did not switch'],
+  // photos and the photo frame
+  photos: ['{0} 张照片', '1 photo|{0} photos'], photosTitle: ['照片', 'Photos'], noPhotos: ['这里没有照片', 'There are no photos here'], slideshow: ['放映照片', 'Slideshow'], photoSearch: ['正在找照片…', 'Looking for photos…'],
+  frame: ['电子相框', 'Photo frame'], frameAdd: ['加入电子相框', 'Add to photo frame'], frameHas: ['移出电子相框', 'Take out of photo frame'], frameAdded: ['已加入。从首页打开“电子相框”就能放映', 'Added. Open Photo frame on the first page to start it'], frameTaken: ['已移出电子相框', 'Taken out of the photo frame'],
+  frameStart: ['开始放映', 'Start'], framePlaces: ['放哪些文件夹', 'Folders to show'], framePlacesNone: ['还没有选', 'None yet'], frameFolder: ['添加文件夹', 'Add a folder'], framePick: ['选一台设备，再勾选文件夹。', 'Choose a device, then tick its folders.'], frameNoDevice: ['还没有设备。请插上 U 盘，或先在首页添加设备。', 'No devices yet. Plug in a USB drive, or add a device on the first page.'], framePlaceNote: ['文件不受影响。', 'The files themselves are not touched.'],
+  frameInner: ['里面的文件夹', 'Folders inside'], innerYes: ['也包括', 'Included'], innerNo: ['不包括', 'Left out'], frameKinds: ['放什么', 'What to show'], kindsBoth: ['照片和视频', 'Photos and videos'], kindsVideos: ['视频', 'Videos'],
+  frameOrder: ['顺序', 'Order'], orderShuffle: ['所有文件夹一起随机', 'Shuffle everything together'], orderAlbums: ['随机换文件夹，里面按顺序', 'Random folders, each in order'], orderName: ['按名称依次', 'By name'],
+  frameSeconds: ['每张停留', 'Time per photo'], seconds: ['{0} 秒', '1 second|{0} seconds'], minutes: ['{0} 分钟', '1 minute|{0} minutes'], frameFit: ['照片大小', 'Photo size'], fitWhole: ['完整显示', 'Whole photo'],
+  frameWords: ['画面上的文字', 'Text on the picture'], wordsNone: ['不显示', 'None'], wordsClock: ['时间', 'Clock'], wordsPhoto: ['拍摄日期和文件夹', 'Date taken and folder'], wordsBoth: ['都显示', 'Both'],
+  photoOptions: ['放映设置', 'Slideshow options'], photoPlaying: ['左右键换照片，确认键暂停，下键设置', 'Left and Right change the photo, OK pauses, Down opens options'], photoPaused: ['左右键换照片，确认键自动放映，下键设置', 'Left and Right change the photo, OK starts the slideshow, Down opens options'],
+  photoOpening: ['正在打开照片…', 'Opening the photo…'], photoFormat: ['电视打不开这种照片（{0}）', 'The TV cannot show this kind of photo ({0})'], photoFormats: ['这里的照片格式电视都打不开', 'The TV cannot show the photos here; it does not know their format'], photoFailed: ['这张照片打不开', 'This photo cannot be opened'], photoLost: ['读不到照片。请检查设备是否还开着或插着，接上后会自己继续', 'The photos cannot be read. Check that the device is still on or plugged in; the show then goes on by itself'],
+  // sets to play, private folders, kids mode
+  plays: ['连续播放', 'Play one after the other'], playNote: ['放选好的文件夹', 'From the folders you chose'], playNone: ['先选要放的文件夹', 'Choose the folders first'], films: ['电影', 'Films'], chosen: ['已勾选 {0} 个', '{0} chosen'], orderNext: ['按名称依次，看过的跳过', 'By name, leaving out what was watched'], tidy: ['清理记录', 'Tidy up'], tidyNote: ['选中一条按确认键就移除。视频文件不受影响。', 'OK removes an entry. Your video files are not touched.'], tidyAll: ['全部清除', 'Clear all'],
+  pickHint: ['确认键勾选，右键打开文件夹，返回键完成', 'OK ticks, Right opens a folder, Back when you are done'], pickNone: ['里面没有别的文件夹', 'There are no folders inside'], pickWhole: ['整个“{0}”', 'Everything in {0}'], pickInside: ['上一级已经勾选，这里都包括了', 'A folder above is ticked, so this is included'], private: ['私密内容', 'Private'], privateFolders: ['私密文件夹', 'Private folders'], privateNote: ['这里的文件夹不会出现在列表、随机播放和电子相框里。密码只管 FilmSofa，电视上的其他应用仍能看到这些文件；同一台设备如果在首页有两个入口，要分别添加。', 'These folders stay out of the lists, shuffle and the photo frame. The PIN protects only FilmSofa: other apps on this TV still see the files. A device that is on the first page twice needs its folders added for both.'],
+  privateAdd: ['设为私密', 'Make private'], privateTake: ['取消私密', 'Not private any more'], privateAdded: ['已设为私密。从首页的“私密内容”打开', 'It is private now. Open it from Private on the first page'], privateTaken: ['不再是私密文件夹', 'It is not private any more'], pinEnter: ['输入四位密码', 'Enter the 4-digit PIN'], pinNew: ['设一个四位密码', 'Choose a 4-digit PIN'], pinNote: ['打开私密内容和退出儿童模式都用这个密码。请记住它。', 'It opens what is private and ends kids mode. Please remember it.'],
+  pinAgain: ['再输入一次', 'Enter it once more'], pinDiffers: ['两次不一样，请重新设', 'The two were different. Choose again'], pinWrong: ['密码不对', 'Wrong PIN'], pinWait: ['试错的次数太多，请等 {0} 秒', 'Too many wrong tries. Wait {0} seconds'], pinForgot: ['忘了密码只能在电视上删除 FilmSofa，再重新安装。设备、密码和记录会一起清除，视频和照片不受影响。', 'If you forgot it, remove FilmSofa from the TV and install it again. Its devices, passwords and history go too; your videos and photos are not touched.'],
+  pinDelete: ['删除', 'Delete'], pinTyped: ['已输入 {0} 位，共 4 位', '{0} of 4 digits entered'], pinSaved: ['密码已保存', 'The PIN is saved'], pinChange: ['修改密码', 'Change the PIN'], kids: ['儿童模式', 'Kids mode'], kidsNote: ['只能看你勾选的视频，看不到别的内容和设置。退出时要输入密码，关掉应用再打开也一样。', 'Only the videos you ticked can be watched; everything else and the settings are out of sight. Leaving needs the PIN, also after the app was closed.'], kidsStart: ['进入儿童模式', 'Start kids mode'],
+  kidsPlaces: ['选择可以看的', 'Choose what may be watched'], kidsTitle: ['可以看的', 'Ready to watch'], kidsAll: ['连着放', 'Play them all'], kidsLeave: ['家长', 'For parents'],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Word = keyof typeof WORDS;
-export type LanguageChoice = 'auto' | 'en' | 'zh';
-let chosen: 0 | 1 = 1, spoken = 'en';
-/** Follows the TV unless the viewer chose; returns the page's language tag. */
-export function useLanguage(choice: LanguageChoice, tv: string): string {
-  chosen = choice === 'zh' || choice === 'auto' && /^zh\b/i.test(tv) ? 0 : 1; spoken = (choice === 'auto' ? tv : choice).slice(0, 2).toLowerCase(); return chosen ? 'en' : 'zh-CN';
+const pick = (at: 0 | 1) => Object.fromEntries(Object.entries(WORDS).map(([word, both]) => [word, both[at]])) as Record<Word, string>;
+export const WORD_LIST: Readonly<Record<Language, Readonly<Record<Word, string>>>> = { zh: pick(0), en: pick(1), fr: FR, ja: JA, ko: KO };
+/** Each language under its own name, so that everybody finds theirs. */
+export const LANGUAGES: readonly (readonly [Language, string])[] = [['zh', '简体中文'], ['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어']];
+let chosen: Language = 'en', spoken = 'en';
+const tag = () => chosen === 'zh' ? 'zh-CN' : chosen;
+/** Follows the TV unless the viewer chose, in English when the TV speaks something else; returns the page's language tag. */
+export function useLanguage(choice: 'auto' | Language, tv: string): string {
+  spoken = (choice === 'auto' ? tv : choice).slice(0, 2).toLowerCase(); chosen = LANGUAGES.find(([language]) => language === spoken)?.[0] ?? 'en'; return tag();
 }
 export function t(word: Word, ...values: (string | number)[]): string {
-  const [one, many] = WORDS[word][chosen].split('|'); return (many && values[0] !== 1 ? many : one!).replace(/\{(\d)\}/g, (_all, i: string) => String(values[Number(i)] ?? ''));
+  const [one, many] = WORD_LIST[chosen][word].split('|'), single = values[0] === 1 || chosen === 'fr' && values[0] === 0; return (many && !single ? many : one!).replace(/\{(\d)\}/g, (_all, i: string) => String(values[Number(i)] ?? ''));
 }
+/** A date or time the way the viewer's language writes it. */
+export const dated = (date: Date, form: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(tag(), form).format(date);
 /** The name of a language, for a track; nothing when the code means nothing. */
 export function languageName(code: string): string {
-  if (!code || code === 'und') return ''; try { const name = new Intl.DisplayNames([chosen ? 'en' : 'zh-CN'], { type: 'language' }).of(code) ?? ''; return name.toLowerCase() === code.toLowerCase() ? '' : name; } catch { return ''; }
+  if (!code || code === 'und') return ''; try { const name = new Intl.DisplayNames([tag()], { type: 'language' }).of(code) ?? ''; return name.toLowerCase() === code.toLowerCase() ? '' : name; } catch { return ''; }
 }
 const CODES: Readonly<Record<string, RegExp>> = { zh: /^(chi|zho|zh|cmn|yue)\b/i, en: /^(eng?)\b/i, es: /^(spa|es)\b/i, fr: /^(fre|fra|fr)\b/i, de: /^(ger|deu|de)\b/i, pt: /^(por|pt)\b/i, it: /^(ita?)\b/i, ru: /^(rus?)\b/i, ja: /^(jpn|ja)\b/i, ko: /^(kor?)\b/i };
 const NAMES: Readonly<Record<string, RegExp>> = { zh: /[中简繁]|\b(?:chs|cht|sc|tc|gb|big5)\b/i, en: /\benglish\b/i };
 /** Is this track in the viewer's language? Files often say so only in the track's name. */
 export const inViewersLanguage = (track: { language: string; name?: string }): boolean => !!CODES[spoken]?.test(track.language) || !!track.name && !!NAMES[spoken]?.test(track.name);
-export const WORD_LIST: Readonly<Record<string, readonly [string, string]>> = WORDS;

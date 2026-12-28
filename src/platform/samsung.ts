@@ -23,6 +23,10 @@ export function registerMediaKeys(): void {
 }
 export function mediaCommand(event: Pick<KeyboardEvent, 'key' | 'keyCode'>): MediaCommand | undefined { return mediaCodes.get(event.keyCode) ?? MEDIA_KEYS.get(event.key); }
 export function exitApplication(): void { try { platform.tizen!.application!.getCurrentApplication().exit(); } catch { /* not on a TV */ } }
+/** The TV's screen saver is off while photos follow each other by themselves, and on again when they stop. */
+export function keepAwake(on: boolean): void {
+  try { const saver = platform.webapis!.appcommon as ScreenSaverApi, { SCREEN_SAVER_OFF, SCREEN_SAVER_ON } = saver.AppCommonScreenSaverState; saver.setScreenSaver(on ? SCREEN_SAVER_OFF : SCREEN_SAVER_ON, () => {}, () => {}); } catch { /* not on a TV */ }
+}
 /** Tells at once and on every change whether the TV has a network. */
 export function watchNetwork(changed: (connected: boolean) => void): void {
   const network = platform.webapis?.network;

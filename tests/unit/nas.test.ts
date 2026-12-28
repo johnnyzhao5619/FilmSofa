@@ -28,13 +28,13 @@ test('the ContentDirectory address is read from the description and stays on the
   assert.throws(() => parseNasServer({ ...server, control: 'http://192.168.1.20:9000/x' })); assert.throws(() => parseNasServer(null));
   assert.ok(nasBrowseBody('A&"<', 0, 5).includes('<ObjectID>A&amp;&quot;&lt;</ObjectID>'));
 });
-test('a listing keeps folders and playable videos as plain text and drops other rows', () => {
+test('a listing keeps folders, playable videos and photos as plain text and drops other rows', () => {
   const didl = `<container id="F$1" parentID="0"><dc:title>第10集 &lt;b&gt;</dc:title></container>
    <item id="V1" parentID="0"><dc:title>片 &amp; 名</dc:title><res protocolInfo="http-get:*:image/jpeg:*">${BASE}/t.jpg</res><res size="9" duration="1:02:03.400" resolution="1920x1080" protocolInfo="http-get:*:video/x-matroska:*">${BASE}/MediaItems/1.mkv?type=3,client=32</res></item>
    <item id="V2"><dc:title>外部地址</dc:title><res protocolInfo="http-get:*:video/mp4:*">http://203.0.113.9:8200/a.mp4</res></item>
    <item id="V3"><dc:title>照片</dc:title><res protocolInfo="http-get:*:image/jpeg:*">${BASE}/p.jpg</res></item>`;
   const page = parseNasListing(reply(didl, 4, 9), BASE);
-  assert.deepEqual(page, { returned: 4, total: 9, entries: [{ kind: 'folder', id: 'F$1', title: '第10集 <b>' }, { kind: 'video', id: 'V1', title: '片 & 名', url: BASE + '/MediaItems/1.mkv?type=3,client=32', durationMs: 3723000, resolution: '1920×1080', format: 'MKV', picture: BASE + '/t.jpg', date: '' }] });
+  assert.deepEqual(page, { returned: 4, total: 9, entries: [{ kind: 'folder', id: 'F$1', title: '第10集 <b>' }, { kind: 'video', id: 'V1', title: '片 & 名', url: BASE + '/MediaItems/1.mkv?type=3,client=32', durationMs: 3723000, resolution: '1920×1080', format: 'MKV', picture: BASE + '/t.jpg', date: '' }, { kind: 'photo', id: 'V3', title: '照片', url: BASE + '/p.jpg', format: 'JPEG', picture: '', date: '' }] });
   assert.throws(() => parseNasListing('<s:Fault/>', BASE));
   assert.deepEqual(sortNasEntries([{ kind: 'video', id: 'b', title: '第10集' } as NasVideo, { kind: 'video', id: 'a', title: '第2集' } as NasVideo, { kind: 'folder', id: 'f', title: '花絮' }]).map(e => e.id), ['f', 'a', 'b']);
   const dated = (id: string, date: string) => ({ kind: 'video', id, title: id, date }) as NasVideo; assert.deepEqual(sortNasEntries([dated('a', '2026-01-01'), dated('b', '2026-02-01'), dated('c', '')], true).map(e => e.id), ['b', 'a', 'c']);
@@ -58,7 +58,7 @@ test('progress and half-watched videos are kept with their device, survive a res
   assert.deepEqual(store.view(), { order: 'name', caption: 'medium', captions: true, resume: 'continue', language: 'auto' }); store.keepView({ order: 'date' }); store.keepView({ language: 'zh' }); assert.deepEqual([store.view().order, store.view().language], ['date', 'zh']);
   store.observe(video, 700000, 3600000, 'f', device); store.keepView({ resume: 'off' }); assert.deepEqual([store.progress(video).at, store.recent().length], [0, 0]); store.observe(video, 800000, 3600000, 'f', device); store.keepView({ resume: 'start' }); assert.deepEqual([store.progress(video).at, store.recent().length], [700000, 1]); // off records nothing and loses nothing
   store.observe(file, 600000, 1200000, 'a', other); store.forget(device); assert.deepEqual([store.devices(), store.recent().map(r => r.device.name)], [[other], ['PC']]);
-  store.clearRecords(); assert.deepEqual([store.progress(video).at, store.recent().length, store.view().resume, store.devices().length], [0, 0, 'start', 1]);
+  store.clearRecords('home'); assert.deepEqual([store.progress(video).at, store.recent().length, store.view().resume, store.devices().length], [0, 0, 'start', 1]);
   data.set('filmsofa.devices.v1', '[{"base":"http://8.8.8.8:8200","control":"http://8.8.8.8:8200/c","name":"x"}]'); data.set('filmsofa.positions.v1', '[["示例|3600000",-5],7]'); assert.deepEqual(store.devices(), []); assert.equal(store.progress(video).at, 0);
   assert.equal(new NasStore(undefined).remember(device), false);
 });

@@ -2,16 +2,21 @@
 
 # FilmSofa
 
-坐在沙发上，用遥控器播放自己的视频：U 盘或移动硬盘、家里的 NAS、电脑共享的文件夹。面向三星电视（2021 年起）。
+坐在沙发上，用遥控器播放自己的视频、看自己的照片：U 盘或移动硬盘、家里的 NAS、电脑共享的文件夹。面向三星电视（2021 年起）。
 
 ![首页：继续观看和我的设备](docs/store/screenshot-1-home.jpg)
 
-**现在的状态：** 应用已写完，在电脑上用模拟的电视测试通过；在一台真电视上试过打开、自动查找、播放 NAS 和 U 盘里的视频；U 盘字幕还没有试，也没有上架。进度和未核实的事项见[方案](docs/PLAN.md)。
+**现在的状态：** 应用已写完，在电脑上用模拟的电视测试通过；在一台真电视上试过打开、自动查找、播放 NAS 和 U 盘里的视频；NAS 照片和电子相框也试过；私密文件夹、播放范围和儿童模式用 NAS 试过；U 盘字幕和 U 盘照片还没有试，也没有上架。进度和未核实的事项见[方案](docs/PLAN.md)。
 
 - 插上 U 盘自动出现；第一次打开自动查找家里的 NAS 和电脑，需要密码时才问。
 - “继续观看”按一下接着看，自动播放下一集，可以随机播放。
 - 内嵌字幕和旁边的 SRT、ASS 字幕文件，大小和早晚可调；可以换音轨、调倍速。
-- 简体中文和英文，跟随电视。
+- 浏览照片，或者把电视当电子相框：选好文件夹、顺序、内容和间隔，全部放过才重复。支持 JPEG、PNG、GIF、WebP、BMP；iPhone 的 HEIC 和 AVIF 要看电视能不能解码，不能就自动跳过。
+- 照片、视频、电影各记住一份勾选好的文件夹，随机或按顺序连续放。
+- 私密文件夹：不出现在列表、随机播放和相框里，输入四位密码才能打开，观看记录也单独存放。密码只管 FilmSofa，别的应用仍能看到这些文件。
+- 儿童模式：只能看家长勾选的视频，退出要密码。
+- “继续观看”可以逐条移除，也可以全部清除。
+- 简体中文、英文、法文、日文、韩文，跟随电视。
 - 只读取文件，不改动；不收集数据，见[隐私政策](PRIVACY.md)。
 
 ## 自己构建
@@ -28,11 +33,11 @@ npm run package
 
 `npm run test:ui` 第一次用之前，要先运行 `npx playwright install chromium`。最后一步在 `dist/` 里生成没有签名的 `.wgt`，用自己的三星证书签名后才能装到电视上。
 
-代码在 `src/`：`app` 是页面，`platform` 是电视和网络，`media` 是播放、共享协议、字幕和声音，`contracts` 是地址和数据的检查，`ui` 是焦点、按键和文字。界面文字全部在 `src/ui/words.ts`。
+代码在 `src/`：`app` 是页面，`platform` 是电视和网络，`media` 是播放、共享协议、字幕和声音，`contracts` 是地址和数据的检查，`ui` 是焦点、按键和文字。界面文字全部在 `src/ui/words*.ts`：中文和英文在 `words.ts`，其他语言各一个文件。
 
 ## English
 
-FilmSofa plays your own videos on a Samsung TV (2021 and later) with just the remote: from a USB drive, a home NAS, or a folder shared by a computer. The app is written and passes its tests on a simulated TV; on one real TV it has started, found a NAS and played from it and from a USB drive, while subtitles on a drive are still untested; it is not in the store. See the [store texts](docs/store/README.md) and the [privacy policy](PRIVACY.md).
+FilmSofa plays your own videos and shows your photos, also as a photo frame, on a Samsung TV (2021 and later) with just the remote: from a USB drive, a home NAS, or a folder shared by a computer. The app is written and passes its tests on a simulated TV; on one real TV it has started, found a NAS and played from it and from a USB drive, and it has shown photos from a NAS, also as a photo frame, while subtitles and photos on a drive are still untested there. HEIC photos open there too. Sets of folders to play, private folders behind a PIN and a kids mode were tried there with a NAS. It speaks English, Simplified Chinese, French, Japanese and Korean; it is not in the store. See the [store texts](docs/store/README.md) and the [privacy policy](PRIVACY.md).
 
 ## 许可
 

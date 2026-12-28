@@ -1,5 +1,5 @@
 import { DomainError } from '../contracts/index.ts';
-import { fileUrl, hostOf, parseShareEntries, sharePath, usbServer, type NasEntry, type NasServer } from '../contracts/nas.ts';
+import { PHOTOS, fileUrl, hostOf, parseShareEntries, sharePath, usbServer, type NasEntry, type NasServer } from '../contracts/nas.ts';
 interface FileHandle { seek(offset: number, whence?: 'BEGIN' | 'END'): number; readData(size: number): Uint8Array; readDataNonBlocking?(done: (bytes: Uint8Array) => void, failed: () => void, size: number): void; close(): void }
 /** The part of the TV's file system this app uses. It never writes. */
 export interface FilesystemApi {
@@ -27,7 +27,8 @@ export class Usb {
       const timer = setTimeout(() => reject(new DomainError('timeout')), LIST_MS), end = (use: () => void) => { clearTimeout(timer); use(); };
       try { this.api!.listDirectory(path, found => end(() => resolve(found)), () => end(() => reject(new DomainError('network')))); } catch { end(() => reject(new DomainError('network'))); }
     });
-    const inner = (name: string) => { try { return this.api!.isDirectory(`${path}/${name}`); } catch { return false; } };
+    // Asking the TV about every file takes time, and photo folders are long; nobody names a folder like a photo.
+    const inner = (name: string) => { if (PHOTOS.test(name)) return false; try { return this.api!.isDirectory(`${path}/${name}`); } catch { return false; } };
     return parseShareEntries(names.map(name => ({ name, folder: inner(name) })), drive.base, folder);
   }
   /** Where the TV's own player finds the file. Only the drive's place comes from the TV: its answer for a whole path may be written with escapes. */

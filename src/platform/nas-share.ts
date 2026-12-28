@@ -5,7 +5,7 @@ import type { KeyManagerDataApi } from './keymanager-data-api.ts';
 import { keyManagerDataApi } from './samsung.ts';
 import { usb, type UsbFile } from './usb.ts';
 export interface ShareLogin { host: string; user: string; password: string }
-export type ShareRequest = { kind: 'connect'; host: string; login: { user: string; password: string } | undefined } | { kind: 'list' | 'head' | 'play'; path: string; usb?: boolean } | { kind: 'read'; path: string; at: number; length: number } | { kind: 'stop' } | { kind: 'find'; hosts: string[] };
+export type ShareRequest = { kind: 'connect'; host: string; login: { user: string; password: string } | undefined } | { kind: 'list' | 'head' | 'play'; path: string; usb?: boolean } | { kind: 'read'; path: string; at: number; length: number } | { kind: 'file'; path: string; limit: number; whole: boolean } | { kind: 'stop' } | { kind: 'find'; hosts: string[] };
 export interface ShareAnswer { id: number; value?: unknown; issue?: SmbIssue }
 /** What the worker asks the page: only the page can open files on a USB drive. */
 export type DriveQuestion = { ask: number } & ({ kind: 'open'; path: string } | { kind: 'read'; file: number; at: number; length: number } | { kind: 'close'; file: number });
@@ -75,6 +75,8 @@ export class NasShare {
   async head(url: string, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'head', path: this.place(url), usb: url.startsWith('usb:') }, signal); }
   /** A piece of a file, for its subtitles; `stop` closes the file. */
   async read(url: string, at: number, length: number, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'read', path: this.place(url), at, length }, signal); }
+  /** The start of a file, or with `whole` all of it; one longer than the limit is refused. Never touches what is playing. */
+  async file(url: string, limit: number, whole: boolean, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'file', path: this.place(url), limit, whole }, signal); }
   async stop(): Promise<void> { if (this.worker) await this.call({ kind: 'stop' }).catch(() => {}); }
 }
 let shared: NasShare | undefined;

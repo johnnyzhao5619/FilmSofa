@@ -49,6 +49,18 @@ export async function besideSubtitles(video: NasVideo, signal: AbortSignal): Pro
   } catch { if (signal.aborted) break; }
   return found;
 }
+export const PHOTO_LIMIT = 67108864; const PHOTO_HEAD = 131072, PIECE = 4194304;
+/** A whole photo, or only its start, where the camera writes its facts and a small copy. */
+export async function photoBytes(url: string, signal: AbortSignal, head = false): Promise<Uint8Array> {
+  const limit = head ? PHOTO_HEAD : PHOTO_LIMIT;
+  if (url.startsWith('smb:')) return nasShare().file(url, limit, !head, signal);
+  if (!url.startsWith('usb:')) return readBytes(url, signal, READ_MS * 2, limit, head, head ? { headers: { Range: `bytes=0-${limit - 1}` } } : {});
+  const file = usb().open(url);
+  try {
+    if (!head && file.size > limit) throw new DomainError('unsupported'); const all = new Uint8Array(Math.min(file.size, limit));
+    for (let at = 0; at < all.length; at += PIECE) { if (signal.aborted) throw new DomainError('cancelled'); all.set(await file.read(at, Math.min(PIECE, all.length - at)), at); } return all;
+  } finally { file.close(); }
+}
 async function describe(base: string, signal: AbortSignal, budgetMs: number): Promise<NasServer> { return parseNasDescription(await read(nasDescriptionUrl(base), signal, budgetMs), base); }
 /** The first service that answers at a typed address; the ports are asked in preference order. */
 export async function connectNas(typed: string, signal: AbortSignal): Promise<NasServer> {

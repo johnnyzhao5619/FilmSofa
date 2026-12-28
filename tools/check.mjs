@@ -12,7 +12,7 @@ for (const file of files.filter(f => /\.(ts|mjs|py|css|html|xml|md|json)$/.test(
   if (/^(src|app)\//.test(file)) each(/bilibili|bilisofa|哔哩|danmaku|弹幕/gi, 'left over from another app');
   each(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, 'address', a => /^(192\.168\.1\.|127\.|0\.|255\.|10\.0\.0\.0$|8\.8\.|172\.(1[5-9]|2|3)|169\.254|224\.|239\.|192\.168\.0\.|192\.168\.\d+\.0$|10\.1\.|10\.255|100\.|1\.2\.3|11\.|192\.0\.2|203\.0\.113\.|10\.0\.0\.5$|2\.2\.1\.2$)/.test(a)); each(/[\w.+-]+@[\w-]+\.(?:com|net|org|me)\b/g, 'e-mail address', a => a.endsWith('@anthropic.com')); each(/\/Users\/\w+|\/home\/\w+/g, 'private path');
   if (file.startsWith('src/')) {
-    if (file !== join('src', 'ui', 'words.ts')) for (const m of text.matchAll(/'[^'\n]*[\u3400-\u9fff][^'\n]*'|`[^`]*[\u3400-\u9fff][^`]*`/g)) if (!['简体中文'].some(ok => m[0].includes(ok))) say(`text outside src/ui/words.ts: ${m[0].slice(0, 40)}`, m.index);
+    if (!/^src.ui.words(-\w\w)?\.ts$/.test(file)) for (const m of text.matchAll(/'[^'\n]*[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af][^'\n]*'|`[^`\n]*[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af][^`\n]*`/g)) say(`text outside src/ui/words*.ts: ${m[0].slice(0, 40)}`, m.index);
     for (const [name, since, fine] of NEWER) if (!fine && text.includes(name)) say(`needs Chrome ${since}: ${name}`, text.indexOf(name));
     if (/innerHTML|insertAdjacentHTML|\beval\(|new Function\(/.test(text)) say('outside text could become code', text.search(/innerHTML|insertAdjacentHTML|\beval\(|new Function\(/));
   }

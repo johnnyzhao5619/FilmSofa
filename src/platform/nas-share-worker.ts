@@ -70,6 +70,7 @@ async function answer(request: ShareRequest): Promise<unknown> {
       if (text?.path !== request.path || text.client !== c) { shut(); const { share, path } = split(request.path); text = { path: request.path, client: c, file: c.open(share, path) }; }
       try { return await partReader(c, await text.file)(request.at, request.length); } catch (error) { shut(); throw error; }
     });
+    case 'file': return fresh(async c => { const { share, path } = split(request.path), file = await c.open(share, path); try { if (request.whole && file.size > request.limit) throw new SmbError('unsupported'); return await partReader(c, file)(0, Math.min(file.size, request.limit)); } finally { await c.release(file); } });
     case 'stop': shut(); stopServer?.(); quiet(); stopServer = playing = undefined; return true;
     case 'find': {
       const s = need(), found: { host: string; name: string }[] = []; let next = 0;

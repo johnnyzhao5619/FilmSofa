@@ -6,25 +6,41 @@ import { hostOf } from '../contracts/nas.ts';
 import { button, clockTime, el, symbol, wire } from '../ui/dom.ts';
 import { t } from '../ui/words.ts';
 import { signIn } from './devices.ts';
-import { filmsOf, known, list, playRandom, playVideo, sorted, trouble, type App, type Listing } from './library.ts';
+import { filmsOf, known, list, photoFolder, photosOf, playRandom, playVideo, sorted, trouble, whereIs, type App, type Listing } from './library.ts';
+import { folderPhotos, framePhotos, openPhotos } from './photos.ts';
+import { newPin } from './pin.ts';
+import { thumbs } from './thumbs.ts';
 import type { ResourceOwner } from './resource-owner.ts';
-const CHUNK = 120, COLUMNS = 4, FOLDER = 'M3 5h6l2 3h10v11H3Z', FILM = 'M7 4v16l13-8Z';
+const CHUNK = 120, COLUMNS = 4, PHOTO_COLUMNS = 6, FOLDER = 'M3 5h6l2 3h10v11H3Z', FILM = 'M7 4v16l13-8Z', PHOTO = 'M3 5h18v14H3ZM3 16l5-5 4 4 3-3 6 5M15.5 8.5h.01';
 const quality = (video: NasVideo) => { const width = Number(video.resolution.split('×')[0]); return width >= 3200 ? '4K' : width >= 1200 ? 'HD' : ''; };
-/** One folder. With pictures (media servers draw them) videos are tiles, else lines, so that long names stay readable. */
+/** One folder. With pictures (media servers draw them) videos are tiles, else lines, so that long names stay readable. Photos are always tiles. */
 export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRoute, { page: 'files' }>): HTMLElement {
-  const { device, folder } = route, node = el('section', 'page'), status = el('p', 'status'), tools = el('div', 'tools'), folders = el('div'), videos = el('div'); status.setAttribute('role', 'status');
+  const { device, folder } = route, node = el('section', 'page'), status = el('p', 'status'), tools = el('div', 'tools'), folders = el('div'), videos = el('div'), photos = el('div', 'photo-tiles'), small = thumbs(owner, document.getElementById('pages')!); status.setAttribute('role', 'status');
   let listing: Listing | undefined, entries: Listing['entries'] = [], shown = 0, tiles = false, marks: (() => void)[] = [], reading: AbortController | undefined;
   const begin = () => { reading?.abort(); return reading = new AbortController(); }, act = (id: string, label: string, action: () => void) => button(id, label, () => { if (!owner.signal.aborted) action(); });
   const random = act('files-random', t('random'), () => { void shuffle(); }), order = act('files-order', '', () => { app.store.keepView({ order: app.store.view().order === 'date' ? 'name' : 'date' }); show(listing!, 'files-order'); });
+  const { store } = app, { kids } = store, place = () => ({ ...whereIs(app, device, listing!.folder), title: route.title }), inFrame = () => store.chosen('photos', place()), hidden = store.hidden(whereIs(app, device, folder));
+  const slides = act('files-slides', t('slideshow'), () => openPhotos(app, framePhotos(app, [place()]), 0, true));
+  const frame = act('files-frame', '', () => { const has = !store.tick('photos', place()); frame.textContent = t(has ? 'frameAdd' : 'frameHas'); app.say(t(has ? 'frameTaken' : 'frameAdded')); });
+  /** A folder that becomes private disappears at once, so the page goes back. Inside a private one only its own page can end that. */
+  const secret = act('files-private', '', () => {
+    if (store.chosen('private', place())) { store.tick('private', place()); app.say(t('privateTaken')); secret.textContent = t('privateAdd'); return; }
+    const hide = () => { if (!store.tick('private', place())) { app.say(t('restart')); return; } app.say(t('privateAdded')); void app.shell.back(); }; if (app.pin.known) hide(); else newPin(app, hide);
+  });
+  const pictures = act('files-photos', t('photosTitle'), () => { void toPhotos(); }), library = !folder && device.base.startsWith('http:');
   const refresh = act('files-refresh', t('refresh'), () => { void load(); }), other = act('files-user', t('otherUser'), () => signIn(app, device, () => { void load(); }));
   const lines = (box: HTMLElement, wide: number) => { const cards = [...box.querySelectorAll<HTMLElement>('button')]; return Array.from({ length: Math.ceil(cards.length / wide) }, (_, i) => cards.slice(i * wide, (i + 1) * wide)); };
-  const layout = () => wire([[...tools.querySelectorAll('button')], ...lines(folders, tiles ? COLUMNS : 1), ...lines(videos, tiles ? COLUMNS : 1)]);
+  const layout = () => wire([[...tools.querySelectorAll('button')], ...lines(folders, tiles ? COLUMNS : 1), ...lines(videos, tiles ? COLUMNS : 1), ...lines(photos, PHOTO_COLUMNS)]);
   /** Moves the focus only while the viewer is on this page. */
   const land = (target: HTMLElement | null | undefined) => { const active = document.activeElement; if (target && !document.querySelector('#overlays>section') && (!active || active === document.body || node.contains(active))) target.focus(); };
   const refreshMarks = () => { if (!owner.signal.aborted) for (const mark of marks) mark(); };
   function card(entry: Listing['entries'][number], id: string): HTMLButtonElement {
     const name = el('span', 'row-name', entry.title);
     if (entry.kind === 'folder') { const b = act(id, '', () => { void app.shell.navigate({ page: 'files', device, folder: entry.id, title: entry.title }); }); b.className = tiles ? 'tile-folder' : 'row'; b.append(symbol(FOLDER), name); b.setAttribute('aria-label', t('folder', entry.title)); return b; }
+    if (entry.kind === 'photo') {
+      const b = act(id, '', () => { const all = photosOf(entries); openPhotos(app, folderPhotos(device, route.title, all), all.indexOf(entry), false); }), cover = el('span', 'cover'); b.className = 'tile photo-tile'; b.setAttribute('aria-label', entry.title); cover.append(symbol(PHOTO)); b.append(cover);
+      if (!entry.picture) small(cover, entry); else { const image = el('img'); image.alt = ''; image.loading = 'lazy'; image.decoding = 'async'; image.referrerPolicy = 'no-referrer'; image.onerror = () => { image.remove(); small(cover, entry); }; image.src = entry.picture; cover.append(image); } return b;
+    }
     const b = act(id, '', () => playVideo(app, device, listing!.folder, filmsOf(entries), entry, refreshMarks)), note = el('span', 'row-note'), bar = el('progress'); bar.setAttribute('aria-hidden', 'true');
     const mark = () => {
       const { at, length, done } = app.store.progress(entry), words = [done ? t('watched') : at ? t('watchedTo', clockTime(at / 1000)) : '', length ? clockTime(length / 1000) : '', quality(entry)].filter(Boolean).join(' · ');
@@ -37,29 +53,36 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
     mark(); marks.push(mark); return b;
   }
   /** A long folder is drawn in steps, the next one when the focus comes near the end. */
-  function draw(upTo: number): void { for (let i = shown; i < Math.min(entries.length, upTo); i++) { const entry = entries[i]!; (entry.kind === 'folder' ? folders : videos).append(card(entry, `file-${i}`)); } shown = Math.max(shown, Math.min(entries.length, upTo)); layout(); }
+  function draw(upTo: number): void { for (let i = shown; i < Math.min(entries.length, upTo); i++) { const entry = entries[i]!; ({ folder: folders, video: videos, photo: photos })[entry.kind].append(card(entry, `file-${i}`)); } shown = Math.max(shown, Math.min(entries.length, upTo)); layout(); }
   const number = (id: string | undefined) => Number(/^file-(\d+)$/.exec(id ?? '')?.[1] ?? -1);
-  const near = (event: FocusEvent) => { const index = number((event.target as HTMLElement).dataset.focusId); if (index >= 0 && shown < entries.length && index >= shown - COLUMNS * 4) draw(shown + CHUNK); };
+  const near = (event: FocusEvent) => { const index = number((event.target as HTMLElement).dataset.focusId); if (index >= 0 && shown < entries.length && index >= shown - PHOTO_COLUMNS * 4) draw(shown + CHUNK); };
   function show(read: Listing, focusId?: string): void {
-    listing = read; entries = sorted(app, read.entries); shown = 0; marks = []; folders.replaceChildren(); videos.replaceChildren(); const films = filmsOf(entries), inner = entries.length - films.length;
-    tiles = films.some(film => film.picture); folders.className = tiles ? 'tiles' : 'rows'; videos.className = tiles ? 'tiles' : 'rows';
-    status.textContent = entries.length ? [inner ? t('folders', inner) : '', films.length ? t('videos', films.length) : ''].filter(Boolean).join(' · ') : t('noVideos');
-    order.textContent = t(app.store.view().order === 'date' ? 'byDate' : 'byName'); tools.replaceChildren(...(entries.length ? [random] : []), ...(films.length > 1 && films.some(film => film.date) ? [order] : []), refresh, ...(!folder && isShare(device) ? [other] : []));
-    draw(Math.max(CHUNK, number(focusId) + COLUMNS * 4)); const wanted = focusId ? node.querySelector<HTMLElement>(`[data-focus-id="${focusId}"]`) : null; node.dataset.initialFocusId = (wanted ?? folders.querySelector('button') ?? videos.querySelector('button') ?? refresh).dataset.focusId!;
+    listing = read; const above = device.base.startsWith('http:') ? { above: [read.folder, ...whereIs(app, device, read.folder).above ?? []] } : {}, places = store.range('private').places;
+    entries = sorted(app, read.entries).filter(e => e.kind === 'folder' ? hidden || !store.hidden({ device, folder: e.id, ...above }, places) : !kids || e.kind === 'video'); shown = 0; marks = []; folders.replaceChildren(); videos.replaceChildren(); photos.replaceChildren(); const films = filmsOf(entries), pictured = photosOf(entries), inner = entries.length - films.length - pictured.length;
+    tiles = films.some(film => film.picture) || !films.length && pictured.length > 0; folders.className = tiles ? 'tiles' : 'rows'; videos.className = tiles ? 'tiles' : 'rows';
+    status.textContent = entries.length ? [inner ? t('folders', inner) : '', films.length ? t('videos', films.length) : '', pictured.length ? t('photos', pictured.length) : ''].filter(Boolean).join(' · ') : t('empty');
+    order.textContent = t(app.store.view().order === 'date' ? 'byDate' : 'byName'); frame.textContent = t(inFrame() ? 'frameHas' : 'frameAdd'); const dates = films.length > 1 ? films : pictured;
+    const own = folder && store.chosen('private', place()); secret.textContent = t(own ? 'privateTake' : 'privateAdd');
+    if (kids) tools.replaceChildren(...(films.length || inner ? [random] : []), refresh); else tools.replaceChildren(...(films.length || inner ? [random] : []), ...(pictured.length || inner && !library ? [slides, ...(hidden ? [] : [frame])] : []), ...(library ? [pictures] : []), ...(dates.length > 1 && dates.some(file => file.date) ? [order] : []), ...(folder && (own || !hidden) ? [secret] : []), refresh, ...(!folder && isShare(device) ? [other] : []));
+    draw(Math.max(CHUNK, number(focusId) + PHOTO_COLUMNS * 4)); const wanted = focusId ? node.querySelector<HTMLElement>(`[data-focus-id="${focusId}"]`) : null; node.dataset.initialFocusId = (wanted ?? folders.querySelector('button') ?? videos.querySelector('button') ?? photos.querySelector('button') ?? refresh).dataset.focusId!;
     if (node.isConnected) land(node.querySelector<HTMLElement>(`[data-focus-id="${node.dataset.initialFocusId}"]`));
   }
   function failed(error: unknown): void {
-    status.textContent = trouble(error, device); const again = act('files-again', t('retry'), () => { void load(); }), login = isShare(device) && coded(error) === 'login'; tools.replaceChildren(again, ...(isShare(device) && (login || coded(error) === 'permission') ? [other] : [])); folders.replaceChildren(); videos.replaceChildren(); layout(); land(again);
+    status.textContent = trouble(error, device); const again = act('files-again', t('retry'), () => { void load(); }), login = !kids && isShare(device) && coded(error) === 'login'; tools.replaceChildren(again, ...(!kids && isShare(device) && (login || coded(error) === 'permission') ? [other] : [])); folders.replaceChildren(); videos.replaceChildren(); photos.replaceChildren(); layout(); land(again);
     if (login && !document.querySelector('#overlays>section')) signIn(app, device, () => { void load(); }, !!nasShare().logins.read(hostOf(device.base)));
   }
   async function load(focusId?: string): Promise<void> {
     const { signal } = begin(); status.textContent = t('opening');
     try { const read = await list(app, device, folder, signal, (done, total) => { if (!signal.aborted) status.textContent = t('reading', done, total); }); if (!signal.aborted) show(read, focusId); } catch (error) { if (!signal.aborted) failed(error); }
   }
+  async function toPhotos(): Promise<void> {
+    const { signal } = begin(), before = status.textContent; status.textContent = t('opening');
+    try { const at = await photoFolder(device, signal); if (signal.aborted) return; status.textContent = at ? before : t('noPhotos'); if (at) void app.shell.navigate({ page: 'files', device, folder: at, title: t('photosTitle') }); } catch (error) { if (!signal.aborted) status.textContent = trouble(error, device); }
+  }
   async function shuffle(): Promise<void> {
     const { signal } = begin(), before = status.textContent; status.textContent = t('randomSearch');
     try { const some = await playRandom(app, owner, device, listing!, signal, refreshMarks); if (!signal.aborted) status.textContent = some ? before : t('noVideos'); } catch (error) { if (!signal.aborted) status.textContent = trouble(error, device); }
   }
-  node.addEventListener('focusin', near); owner.add('files-page', () => reading?.abort()); node.append(el('h1', '', route.title), status, tools, folders, videos);
+  node.addEventListener('focusin', near); owner.add('files-page', () => reading?.abort()); node.append(el('h1', '', route.title), status, tools, folders, videos, photos);
   const from = app.shell.navigation.current.anchor.focusId, before = known(app, device, folder); if (before) show(before, from); else void load(from); return node;
 }

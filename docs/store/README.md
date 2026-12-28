@@ -6,7 +6,7 @@ Texts and pictures for Samsung Seller Office. The account owner registers, accep
 
 **Name:** FilmSofa
 
-**Short description:** Plays your own videos from a USB drive, a NAS or a shared computer folder.
+**Short description:** Plays your own videos and photos from a USB drive, a NAS or a shared computer folder.
 
 **Description:**
 
@@ -18,7 +18,8 @@ Sit down, pick up the remote and watch your own videos.
 - The next episode starts by itself, with the same subtitles, sound and speed.
 - Subtitles inside the video or in a file next to it, with size and timing you can change.
 - Choose the sound track, playback speed from 0.5× to 2×, and picture shape. Shuffle a whole folder.
-- English and Simplified Chinese.
+- Browse your photos, or let the TV be a photo frame: choose the folders, the order and the time per photo.
+- English, Simplified Chinese, French, Japanese and Korean.
 
 FilmSofa contains no films or channels. It only reads your files, collects no data and shows no ads. Open source under the MIT License.
 
@@ -42,7 +43,9 @@ FilmSofa contains no films or channels. It only reads your files, collects no da
 2. Start FilmSofa and plug in the drive. "USB drive" appears under "My devices" within a few seconds.
 3. Press OK on the drive, on the folder and on a video. It plays.
 4. After a minute press Back twice. The list is back on the same video and shows where you stopped. On the first page it is now under "Continue watching".
-5. Pull out the drive. It disappears from the first page.
+5. Copy a folder with some photos (JPEG) to the drive too. Open it: small pictures appear. OK shows one, Left and Right change it, OK starts and stops the slideshow.
+6. Choose "Add to photo frame" in that folder, go back to the first page, open "Photo frame" and press "Start".
+7. Pull out the drive. It disappears from the first page.
 
 With a computer: share a folder, connect the computer to the same network as the TV, and choose "Add device". FilmSofa asks for the user name and password only if the computer wants them.
 
@@ -50,8 +53,10 @@ With a computer: share a folder, connect the computer to the same network as the
 
 | Page | What is there | OK | Back |
 | --- | --- | --- | --- |
-| First page | Continue watching; My devices (USB drives, network devices, Add device); Settings | Plays on, or opens the device | Asks "Exit FilmSofa?". Back or "Stay" returns, "Exit" ends the app |
-| Folder | Shuffle, sort order, refresh; folders; videos with length and where you stopped | Opens the folder or plays the video | One folder up, to the same place |
+| First page | Continue watching; My devices (USB drives, network devices, Photo frame, Add device); Settings | Plays on, or opens the device | Asks "Exit FilmSofa?". Back or "Stay" returns, "Exit" ends the app |
+| Folder | Shuffle, slideshow, add to photo frame, sort order, refresh; folders; videos with length and where you stopped; photos | Opens the folder or the photo, or plays the video | One folder up, to the same place |
+| Photo | The photo; its name, date and folder for five seconds; Left and Right change it, Down opens options | Starts and stops the slideshow | The folder or the photo frame page |
+| Photo frame | Start; folders, folders inside, what to show, order, time per photo, photo size, text on the picture | Starts, or opens the choice | First page |
 | Player | Title, progress bar, previous, play/pause, next, subtitles, sound, settings | Runs the button; on the bar, jumps to the chosen time | Hides the controls, then ends the video |
 | Player settings | Speed, picture shape, subtitle size and timing, play next, from the beginning, playlist | Changes the setting; Left and Right move the subtitles in time | Back to the player |
 | Add device | Devices found; search again; "Device not listed?" to type an address | Adds and opens the device | First page |
@@ -62,5 +67,5 @@ Remote keys: arrows, OK, Back, Play/Pause, Play, Pause, Stop, Rewind and Fast fo
 
 - Network lost: a message says so at once. Videos on a USB drive go on.
 - Another app in front: the video stops and its place is kept.
-- The screen saver is off while a video plays and on again when it is paused or ended.
+- The screen saver is off while a video or a slideshow plays and on again when it is paused or ended.
 - Every control has a name for Voice Guide.

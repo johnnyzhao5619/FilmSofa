@@ -17,6 +17,8 @@ export class NavigationStack {
     if (this.pages.length > PAGE_LIMIT) this.pages.splice(1, 1); // very deep folders: the first ones after the home page are forgotten
   }
   replace(route: PageRoute, anchor = emptyAnchor()): void { const parsed = parsePageRoute(route); if (this.modals.length) throw new DomainError('invalid'); this.pages[this.pages.length - 1] = { route: parsed, anchor: parseReturnAnchor(anchor) }; }
+  /** Only the first page is left, as after a start. */
+  reset(): void { if (this.modals.length) throw new DomainError('invalid'); this.pages = [{ route: { page: 'home' }, anchor: emptyAnchor() }]; }
   openModal(id: string, anchor: ReturnAnchor): void {
     const saved = parseReturnAnchor(anchor); if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || this.modals.length >= MODAL_LIMIT || this.modals.some(m => m.id === id)) throw new DomainError('invalid');
     this.modals.push({ id, anchor: saved });

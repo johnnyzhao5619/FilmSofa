@@ -1,5 +1,5 @@
 import { DomainError } from '../contracts/index.ts';
-import type { NasServer, NasVideo } from '../contracts/nas.ts';
+import type { NasVideo, Where } from '../contracts/nas.ts';
 import type { MediaFailure } from '../contracts/media-failure.ts';
 import { VOD_RATES, type VodRate } from '../contracts/rates.ts';
 import type { MatroskaSubtitles, SubtitleTrack } from '../media/matroska-subtitles.ts';
@@ -27,14 +27,16 @@ import { VodControls } from './vod-controls.ts';
 /** What plays before and after the current file: a folder in order, or random picks. */
 export interface NasRun {
   readonly label: string;
-  /** Folder order continues and records where each file stopped; random picks start at the beginning and record nothing. */
+  /** In order continues and records where each file stopped; random picks start at the beginning and record nothing. */
   readonly resume: boolean;
+  /** The folder of the current file, for the record. */
+  where?(): Where;
   step(direction: 1 | -1): Promise<NasVideo | undefined>;
   /** The whole folder, for the playlist; random picks have none. */
   readonly list?: { readonly folder: string; readonly videos: readonly NasVideo[]; at(): number; choose(index: number): NasVideo };
 }
 /** `from`: where the first video starts, when the viewer already chose; later ones follow the setting. */
-export interface NasPlayerServices { from?: number | undefined; store: NasStore; device: NasServer; closed?(): void; }
+export interface NasPlayerServices { from?: number | undefined; store: NasStore; closed?(): void; /** For one video between photos: called at its end or when it cannot be played; the player then closes itself. */ finished?(): void; }
 const JUMP_MS = 10000, AUTO_SEEK_MS = 1200, SKIP_MS = 4000, MAX_SKIPS = 3;
 const SIZES: readonly CaptionSize[] = ['small', 'medium', 'large'], SIZE_SCALE = { small: 0.8, medium: 1, large: 1.3 };
 const SHIFT_MS = 500, SILENT = /^(?:a_)?(dts|dca|true-?hd|mlp)/i;
@@ -109,18 +111,21 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
         if (owner.signal.aborted) return;
         quiet(); let skipping = false;
         if (!closure.closed) { blocked = true; terminal = t('notClosed'); }
+        else if (outcome === 'ended' && services.finished) { finish(); return; }
         else if (outcome === 'ended') { terminal = t('ended'); if (automatic) { void go(1, true); return; } }
         else if (next.url.startsWith('usb:') && !relayed && reached === at) { usbDirect = false; void open(next, at); return; }
         else if (failure?.reason === 'timeout' && reached === at && !wokeUp) { wokeUp = true; void open(next, at).then(() => { note = t('waking'); }); return; }
+        else if (services.finished) { usbDirect = true; finish(); return; }
         else if (failure?.reason !== 'unsupported' && Math.abs(reached - at) > 5000) { failed = true; terminal = t('interrupted', clockTime(reached / 1000)); }
         else { usbDirect = true; /* the app's own way failed too: the file was at fault, not the TV */ failed = true; terminal = failureText(failure); if (automatic && ++skips < MAX_SKIPS) { terminal = t('failNext', terminal); skipping = true; skipTimer = setTimeout(() => { void go(1, true); }, SKIP_MS); } }
         update(); if (failed && !skipping) layer.reveal('nas-retry');
       }, 13000, seen => {
         if (seen.timeMs > 0) { reached = seen.timeMs; begun ||= seen.reason === 'tick'; } if (seen.durationMs) known = seen.durationMs; if (seen.timeMs > 5000) skips = 0;
-        if (run.resume && seen.durationMs && (seen.reason !== 'tick' || Math.abs(seen.timeMs - savedAt) >= 10000)) { savedAt = seen.timeMs; store.observe(next, seen.timeMs, seen.durationMs, run.list?.folder ?? '', services.device); }
+        if (run.resume && run.where && seen.durationMs && (seen.reason !== 'tick' || Math.abs(seen.timeMs - savedAt) >= 10000)) { savedAt = seen.timeMs; const { folder, device, above } = run.where(); store.observe(next, seen.timeMs, seen.durationMs, folder, device, above); }
       });
       session = current; busy = false; held = paused; current.start(at, paused, rateNow); update();
     }
+    const finish = () => { services.finished!(); void shell.closeOwnedBranch(owner); }; let bare = !!services.finished;
     /** Another app must get the decoder; the player itself stays and goes on from the same place. */
     function leave(): void {
       if (away) return; away = new Promise(done => { arrive = done; }); const state = media()?.state; if (terminal || !session || state === 'closing' || state === 'closed') return; // an `open` on its way waits by itself
@@ -229,7 +234,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     const layer = new VodControls(owner, panel, content, wake, () => preview.targetMs === undefined && ready(), { toggle: () => { if (!ready()) return false; toggle.click(); return true; }, seek: direction => move(direction * stepMs()) });
     let wanted: HTMLButtonElement | undefined = toggle, parked = panel.querySelector<HTMLElement>('[data-focus-id=player-timeline]');
     shell.modalInput(owner, {
-      back() { if (preview.targetMs !== undefined) { disarm(); preview.cancel(); update(); return true; } return layer.back(); },
+      back() { if (preview.targetMs !== undefined) { disarm(); preview.cancel(); update(); return true; } return !bare && layer.back(); },
       key: event => layer.key(event) || presentation.key(event),
       media(command) {
         if (command === 'stop') { void shell.closeOwnedBranch(owner); return true; }
@@ -240,7 +245,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     });
     function update(): void {
       if (owner.signal.aborted) return;
-      const s = media(), available = ready(), playing = s?.state === 'playing'; if (playing) held = false;
+      if (terminal) panel.classList.remove('bare'); const s = media(), available = ready(), playing = s?.state === 'playing'; if (playing) held = false;
       // DTS and TrueHD are the usual reason for a picture without sound: say it once the file tells its tracks.
       if (available && playing && !tracksRead && (s?.timeMs ?? 0) > 1500) { tracksRead = true; if (fill) backend?.setFill(true); void readTracks(video); }
       if (feed && s && !s.seeking && !busy && ['playing', 'paused'].includes(s.state)) view.show(feed.script, feed.at(Math.max(0, clock.frame({ source: video.url, timeMs: s.timeMs, durationMs: length(), playing, seeking: false, buffering: !!s.buffering, rate: s.acceptedRate ?? 1 }, performance.now()) - shift)), { aspect: file?.aspect ?? 0, fill, scale: SIZE_SCALE[store.view().caption] }); else view.clear();
@@ -253,14 +258,14 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       setLabel(again, t(failed ? 'failRetry' : 'watchAgain')); setLabel(toggle, t(playing ? 'pause' : 'play')); setIcon(toggle, playing ? ICONS.pause : ICONS.play); setText(rate, t('speed', rateName(s?.acceptedRate ?? 1))); setText(picture, t('pictureShape', t(fill ? 'pictureFill' : 'pictureOriginal')));
       setText(offset, t('captionShift', !shift ? t('shiftNone') : t(shift > 0 ? 'shiftLater' : 'shiftEarlier', Math.abs(shift) / 1000))); setText(auto, t('autoNext', t(automatic ? 'on' : 'off')));
       presentation.update(place(), length() || known || video.durationMs, available && !!length(), run.label);
-      layer.update(!!playing, !available || preview.targetMs !== undefined);
+      layer.update(!!playing, !available || preview.targetMs !== undefined); if (bare && playing && available) { bare = !layer.hide(); if (!bare) panel.classList.remove('bare'); }
       // Opening disables the controls: the focus waits on a usable one, then returns to where the viewer was (Pause at first).
       const active = document.activeElement as HTMLButtonElement | null; if (panel.inert) return;
       if (wanted && active === parked && !wanted.disabled) { const back = wanted; wanted = undefined; back.focus(); return; }
       if (active && active !== document.body && !(panel.contains(active) && (active.disabled || !!active.closest('[hidden]')))) return;
       wanted ??= active && controls.contains(active) ? active : toggle; parked = [toggle, ...(failed ? [again] : []), following, again].find(b => !b.disabled) ?? panel.querySelector<HTMLElement>('[data-focus-id=player-more]'); parked?.focus();
     }
-    document.body.classList.add('playing-media'); owner.add('nas-style', () => { document.body.classList.remove('playing-media'); services.closed?.(); });
+    panel.classList.toggle('bare', bare); document.body.classList.add('playing-media'); owner.add('nas-style', () => { document.body.classList.remove('playing-media'); services.closed?.(); });
     const stop = () => { void session?.close(); }; owner.signal.addEventListener('abort', stop, { once: true });
     owner.add('nas-session', async () => { owner.signal.removeEventListener('abort', stop); if (session && !(await session.close()).closed) throw new DomainError('unknown'); });
     const mine = onScreen.player = { leave, back }; owner.add('nas-screen', () => { if (onScreen.player === mine) delete onScreen.player; arrive(); }); owner.add('nas-timers', quiet); const timer = setInterval(update, 200); owner.add('nas-update', () => clearInterval(timer));

@@ -1,6 +1,6 @@
 import { DomainError } from './index.ts';
 import { MAX_MEDIA_MS } from './media-limits.ts';
-/** Where videos come from: a media server or a shared folder on the viewer's own network, or a USB drive. Network addresses are private
+/** Where videos and photos come from: a media server or a shared folder on the viewer's own network, or a USB drive. Network addresses are private
  * IPv4 hosts only, media servers one of two fixed ports, and everything a device sends is plain data: bounded, never markup. */
 const DESCRIPTIONS: Readonly<Record<string, string>> = { 8200: '/rootDesc.xml', 9000: '/dev0/desc.xml' };
 export const NAS_PORTS = Object.keys(DESCRIPTIONS).map(Number);
@@ -9,7 +9,8 @@ export const NAS_XML_LIMIT = 8 * 1024 * 1024;
 export interface NasServer { base: string; control: string; name: string; }
 export interface NasFolder { kind: 'folder'; id: string; title: string; }
 export interface NasVideo { kind: 'video'; id: string; title: string; url: string; durationMs: number; resolution: string; format: string; /** Cover address, or nothing. */ picture: string; /** When the file was added, sortable text, or nothing. */ date: string; /** Subtitle files that lie beside it; `name` is what their name adds to the video's. */ beside?: { url: string; name: string }[]; }
-export type NasEntry = NasFolder | NasVideo;
+export interface NasPhoto { kind: 'photo'; id: string; title: string; url: string; format: string; /** Address of a small copy, or nothing. */ picture: string; date: string; }
+export type NasEntry = NasFolder | NasVideo | NasPhoto;
 export interface NasListing { entries: NasEntry[]; returned: number; total: number; }
 function privateHost(host: string): boolean {
   const parts = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) ? host.split('.').map(Number) : [];
@@ -50,6 +51,16 @@ export function fileUrl(value: string, base?: string): string {
 }
 export const isShare = (server: Pick<NasServer, 'base'>): boolean => server.base.startsWith('smb:');
 export const isUsb = (server: Pick<NasServer, 'base'>): boolean => server.base.startsWith('usb:');
+/** What was chosen to play, one set for each: photos (the photo frame), videos, films, what children may watch, and what is private. */
+export const RANGES_OF = ['photos', 'videos', 'films', 'kids', 'private'] as const;
+export type RangeKind = typeof RANGES_OF[number];
+/** Where a folder is. A media server numbers its folders, and a number does not say what it lies in: `above` lists the folders over it. */
+export interface Where { device: NasServer; folder: string; above?: string[] }
+/** Is it this folder, or one somewhere in it? The same name is enough for the device: a drive comes back under another label, a computer under another address. */
+export function inside({ device, folder, above }: Where, outer: Where): boolean {
+  const kind = (server: NasServer) => server.base.split(':')[0]; if (device.base !== outer.device.base && (kind(device) !== kind(outer.device) || device.name !== outer.device.name)) return false;
+  return folder === outer.folder || (device.base.startsWith('http:') ? !!above?.includes(outer.folder) : !outer.folder || folder.startsWith(`${outer.folder}/`));
+}
 /** The address of a network device, or the drive's own label. */
 export const hostOf = (address: string): string => address.startsWith('http:') ? new URL(address).hostname : own(address).host;
 export function shareServer(host: string, name: string): NasServer { return parseNasServer({ base: `smb://${host}`, control: `smb://${host}`, name: plain(name, 80) || host }); }
@@ -58,15 +69,20 @@ export function usbServer(label: string): NasServer { return parseNasServer({ ba
 export const sharePath = (url: string): string => own(url).path.slice(1).split('/').map(decodeURIComponent).join('/');
 const FILMS = /\.(mp4|m4v|mov|mkv|webm|avi|ts|m2ts|mts|mpg|mpeg|wmv|flv|rmvb|rm|vob|3gp)$/i;
 const WORDS = /^(.*?)\.(srt|ass|ssa)$/i, MAX_BESIDE = 8;
-/** Folders and videos of one folder, each video with the subtitle files named after it; everything else, and the system's own folders, stay out. */
+export const PHOTOS = /\.(jpe?g|jpe|jfif|png|gif|webp|bmp|heic|heif|avif)$/i;
+/** Posters and the like that film libraries put beside their films. */
+const ARTWORK = /(^|[-._ ])(poster|fanart|backdrop|banner|landscape|thumb|clearlogo|clearart|disc)\d*\.\w+$|^(folder|cover|logo)\.\w+$/i;
+/** Folders, videos and photos of one folder, each video with the subtitle files named after it; everything else, and the system's own folders, stay out. */
 export function parseShareEntries(rows: unknown, base: string, folder: string): NasEntry[] {
   if (!Array.isArray(rows)) throw new DomainError('invalid');
   const files = rows.flatMap((row: { name?: unknown; folder?: unknown } | null) => { const name = row?.name; return typeof name !== 'string' || !name || name.length > 255 || /[/\\\u0000]/.test(name) || /^([@#$.]|System Volume Information$)/.test(name) ? [] : [{ name, folder: row!.folder === true }]; });
-  const address = (id: string) => fileUrl(`${base}/${id.split('/').map(encodeURIComponent).join('/')}`, base), texts = files.filter(f => !f.folder && WORDS.test(f.name));
+  const address = (id: string) => fileUrl(`${base}/${id.split('/').map(encodeURIComponent).join('/')}`, base), texts = files.filter(f => !f.folder && WORDS.test(f.name)), films = files.some(f => !f.folder && (FILMS.test(f.name) || /\.nfo$/i.test(f.name)));
   return files.flatMap(({ name, folder: inner }): NasEntry[] => {
     const id = folder ? `${folder}/${name}` : name, title = plain(name, 300); if (id.length > 1024 || !title) return [];
     if (inner) return [{ kind: 'folder', id, title }];
-    const type = FILMS.exec(name)?.[1]; if (!type || !folder && base.startsWith('smb:')) return [];
+    if (!folder && base.startsWith('smb:')) return []; const photo = PHOTOS.exec(name)?.[1];
+    if (photo) return films && ARTWORK.test(name) ? [] : [{ kind: 'photo', id, title: title.slice(0, -photo.length - 1) || title, url: address(id), format: photo.toUpperCase(), picture: '', date: '' }];
+    const type = FILMS.exec(name)?.[1]; if (!type) return [];
     const stem = name.slice(0, -type.length - 1).toLowerCase(), beside = texts.filter(f => { const text = f.name.toLowerCase(); return text.startsWith(stem) && /^[ ._-]/.test(text.slice(stem.length)); }).slice(0, MAX_BESIDE)
       .map(f => ({ url: address(folder ? `${folder}/${f.name}` : f.name), name: plain(WORDS.exec(f.name)![1]!.slice(stem.length).replace(/^[ ._-]+/, ''), 60) }));
     return [{ kind: 'video', id, title: title.slice(0, -type.length - 1) || title, url: address(id), durationMs: 0, resolution: '', format: type.toUpperCase(), picture: '', date: '', ...(beside.length ? { beside } : {}) }];
@@ -111,7 +127,7 @@ function duration(value: string | undefined): number {
   return ms <= MAX_MEDIA_MS ? ms : 0;
 }
 const FORMATS: Readonly<Record<string, string>> = { 'x-matroska': 'MKV', 'x-msvideo': 'AVI', 'vnd.rn-realvideo': 'RMVB', quicktime: 'MOV', 'x-ms-wmv': 'WMV', mpeg: 'MPG', 'x-flv': 'FLV' };
-/** One Browse reply. A row without a usable video address is left out; `returned` still counts it for paging. */
+/** One Browse reply. A row without a usable video or photo address is left out; `returned` still counts it for paging. */
 export function parseNasListing(xml: string, base: string): NasListing {
   const result = /<Result(?:\s[^>]*)?>([^<]*)<\/Result>/.exec(bounded(xml))?.[1];
   if (result === undefined) throw new DomainError('invalid');
@@ -121,16 +137,19 @@ export function parseNasListing(xml: string, base: string): NasListing {
     const id = attribute(head!, 'id'), title = plain(tag(body!, 'dc:title') ?? '', 300);
     if (!id || id.length > 512 || !title) continue;
     if (kind === 'container') { entries.push({ kind: 'folder', id, title }); continue; }
-    let picture = '', video: NasVideo | undefined;
+    const images: { url: string; small: boolean; pixels: number; type: string }[] = []; let video: NasVideo | undefined;
+    const date = /^\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d)?/.exec(tag(body!, 'dc:date') ?? '')?.[0] ?? '';
     for (const [, res, address] of body!.matchAll(/<res\b([^>]*)>([^<]*)<\/res>/g)) {
       const [, sort, name] = /^http-get:[^:]*:(video|image)\/([\w.+-]{1,40})/i.exec(attribute(res!, 'protocolInfo') ?? '') ?? [], mime = name?.toLowerCase();
-      if (!mime || (sort!.toLowerCase() === 'image' ? picture : video)) continue;
+      if (!mime || sort!.toLowerCase() === 'video' && video) continue;
       let url: string; try { url = nasUrl(decode(address!).trim(), base); } catch { continue; }
-      if (sort!.toLowerCase() === 'image') { picture = url; continue; }
       const size = /^\d{2,5}x\d{2,5}$/.exec(attribute(res!, 'resolution') ?? '')?.[0];
-      video = { kind: 'video', id, title, url, durationMs: duration(attribute(res!, 'duration')), resolution: size?.replace('x', '×') ?? '', format: FORMATS[mime] ?? mime.replace(/^(x-|vnd\.)/, '').toUpperCase().slice(0, 12), picture: '', date: /^\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d)?/.exec(tag(body!, 'dc:date') ?? '')?.[0] ?? '' };
+      if (sort!.toLowerCase() === 'image') { const [wide = 0, high = 0] = size?.split('x').map(Number) ?? []; images.push({ url, small: /DLNA\.ORG_PN=\w+_(TN|SM)\b/.test(attribute(res!, 'protocolInfo')!), pixels: wide * high, type: mime.toUpperCase().slice(0, 12) }); continue; }
+      video = { kind: 'video', id, title, url, durationMs: duration(attribute(res!, 'duration')), resolution: size?.replace('x', '×') ?? '', format: FORMATS[mime] ?? mime.replace(/^(x-|vnd\.)/, '').toUpperCase().slice(0, 12), picture: '', date };
     }
-    if (video) entries.push({ ...video, picture });
+    if (video) { entries.push({ ...video, picture: images[0]?.url ?? '' }); continue; }
+    // Music has pictures too: its cover is not a photo.
+    const large = images.filter(i => !i.small).sort((a, b) => b.pixels - a.pixels)[0]; if (large && !/http-get:[^:]*:audio\//i.test(body!)) entries.push({ kind: 'photo', id, title, url: large.url, format: large.type, picture: images.find(i => i.small)?.url ?? '', date });
   }
   return { entries, returned: count('NumberReturned'), total: count('TotalMatches') };
 }
@@ -142,8 +161,9 @@ export function parseNasVideo(value: unknown, base: string): NasVideo {
   if (!v || typeof v !== 'object' || !v.id || !v.title || !Number.isSafeInteger(v.durationMs) || v.durationMs! < 0 || v.durationMs! > MAX_MEDIA_MS) throw new DomainError('invalid');
   return { kind: 'video', id: text(v.id, 1024), title: text(v.title, 300), url: nasUrl(text(v.url, 8192), base), durationMs: v.durationMs!, resolution: text(v.resolution, 16), format: text(v.format, 16), picture: v.picture ? nasUrl(text(v.picture, 2048), base) : '', date: text(v.date, 32) };
 }
-/** Folders first, then videos, each in the order a person expects (第2集 before 第10集). */
+const RANK = { folder: 0, video: 1, photo: 2 };
+/** Folders first, then videos, then photos, each in the order a person expects (第2集 before 第10集). */
 export function sortNasEntries(entries: readonly NasEntry[], newestFirst = false): NasEntry[] {
   const order = new Intl.Collator(['zh-CN', 'en'], { numeric: true });
-  return [...entries].sort((a, b) => a.kind === b.kind ? newestFirst && a.kind === 'video' && b.kind === 'video' && a.date !== b.date ? (a.date < b.date ? 1 : -1) : order.compare(a.title, b.title) : a.kind === 'folder' ? -1 : 1);
+  return [...entries].sort((a, b) => a.kind !== b.kind ? RANK[a.kind] - RANK[b.kind] : newestFirst && a.kind !== 'folder' && b.kind !== 'folder' && a.date !== b.date ? (a.date < b.date ? 1 : -1) : order.compare(a.title, b.title));
 }

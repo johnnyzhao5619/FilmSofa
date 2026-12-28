@@ -2,16 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODAL_LIMIT, NavigationStack, PAGE_LIMIT } from '../../src/app/navigation.ts';
 import { usbServer } from '../../src/contracts/nas.ts';
-import { languageName, t, useLanguage, WORD_LIST } from '../../src/ui/words.ts';
+import { LANGUAGES, dated, languageName, t, useLanguage, WORD_LIST } from '../../src/ui/words.ts';
 test('every text exists in both languages, asks for the same values and names no technology', () => {
-  for (const [name, [zh, en]] of Object.entries(WORD_LIST)) {
+  for (const [name, en] of Object.entries(WORD_LIST.en)) {
+    const zh = WORD_LIST.zh[name as keyof typeof WORD_LIST.zh];
     const holes = (text: string) => [...new Set(text.match(/\{\d\}/g) ?? [])].sort().join(); assert.ok(zh.trim() && en.trim(), name); assert.equal(holes(zh), holes(en.split('|').at(-1)!), name); assert.match(zh, /[\u4e00-\u9fff]/, name); assert.doesNotMatch(en, /[\u4e00-\u9fff]/, name);
     assert.doesNotMatch(zh + en, /DLNA|SMB|UPnP|\bIP\b|MKV|DTS|AC-?3|编码|解码|codec|端口|协议/i, name);
   }
 });
+test('French, Japanese and Korean say everything, ask for the same values and are really written in that language', () => {
+  const holes = (text: string) => [...new Set(text.match(/\{\d\}/g) ?? [])].sort().join(), script = { fr: /^[^\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]+$/, ja: /[\u3040-\u30ff\u4e00-\u9fff]|\{/, ko: /[\uac00-\ud7af]|\{/ };
+  for (const language of ['fr', 'ja', 'ko'] as const) { assert.deepEqual(Object.keys(WORD_LIST[language]), Object.keys(WORD_LIST.en)); for (const [name, text] of Object.entries(WORD_LIST[language])) { const en = WORD_LIST.en[name as keyof typeof WORD_LIST.en]; for (const part of text.split('|')) assert.equal(holes(part), holes(en.split('|').at(-1)!), `${language} ${name}`); assert.match(text, script[language], `${language} ${name}`); assert.doesNotMatch(text, /DLNA|SMB|UPnP|\bIP\b|MKV|DTS|codec| [;?!]/i, `${language} ${name}`); } }
+  assert.deepEqual(LANGUAGES.map(([, name]) => name), ['简体中文', 'English', 'Français', '日本語', '한국어']);
+});
 test('the texts follow the TV unless the viewer chose, and count in English', () => {
   assert.equal(useLanguage('auto', 'zh-HK'), 'zh-CN'); assert.equal(t('videos', 1), '1 个视频'); assert.equal(languageName('jpn'), '日语');
   assert.equal(useLanguage('auto', 'de-DE'), 'en'); assert.deepEqual([t('videos', 1), t('videos', 2), t('back')], ['1 video', '2 videos', 'Back']); assert.equal(languageName('xx-bad-'), ''); assert.equal(useLanguage('en', 'zh-CN'), 'en'); assert.equal(useLanguage('zh', 'en-US'), 'zh-CN');
+  assert.equal(useLanguage('auto', 'fr-CA'), 'fr'); assert.deepEqual([t('videos', 0), t('videos', 1), t('videos', 2)], ['0 vidéo', '1 vidéo', '2 vidéos']); assert.equal(dated(new Date(2024, 4, 3), { year: 'numeric', month: 'long', day: 'numeric' }), '3 mai 2024');
+  assert.equal(useLanguage('auto', 'ja-JP'), 'ja'); assert.equal(t('videos', 1), '動画 1 本'); assert.equal(useLanguage('auto', 'ko-KR'), 'ko'); assert.equal(t('back'), '뒤로'); assert.equal(languageName('fre'), '프랑스어'); useLanguage('zh', '');
 });
 test('Back leaves dialogs first, then one folder at a time with its place, and very deep folders still lead home', () => {
   const stack = new NavigationStack(), device = usbServer('removable_sda1'), files = (folder: string) => ({ page: 'files', device, folder, title: folder }) as const, place = (focusId: string) => ({ focusId, scrollTop: 7 });

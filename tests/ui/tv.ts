@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { photo } from '../photo-sample.ts';
 export const BASE = 'http://192.168.1.20:8200', HOUR = 3600000;
 const element = (id: number[], body: number[]): number[] => [...id, 0x40 | body.length >> 8, body.length & 255, ...body], words = (s: string) => [...Buffer.from(s)];
 const entry = (number: number, type: number, codec: string, name: string, language = '') => element([0xae], [...element([0xd7], [number]), ...element([0x83], [type]), ...element([0x86], words(codec)), ...element([0x53, 0x6e], words(name)), ...(language ? element([0x22, 0xb5, 0x9c], words(language)) : [])]);
@@ -7,7 +8,7 @@ const SRT = words('1\n00:00:00,000 --> 00:59:00,000\n旁边的字幕\n');
 /** A drive with a series, a film with its own subtitle file, and one whose sound the TV cannot play. */
 export const DRIVE = { 示例剧集: { '第10集.mkv': mkv('A_AC3'), '第2集.mkv': mkv('A_AC3'), '第1集.mkv': mkv('A_AC3') }, 空文件夹: {}, '一部名字特别长的示例影片，用来看两行文字放不放得下，后面还有导演剪辑版和修复版字样.mkv': mkv('A_AC3'), '电影.mp4': [0], '电影.zh.srt': SRT, '老片.mkv': mkv('A_DTS') };
 const ENGLISH = { 'Sample series': { 'Episode 1.mkv': mkv('A_AC3'), 'Episode 2.mkv': mkv('A_AC3'), 'Episode 10.mkv': mkv('A_AC3') }, 'Family videos': {}, 'A day by the sea.mkv': mkv('A_AC3'), 'Birthday.mp4': [0], 'Mountain hike.mp4': [0] };
-interface Options { english?: boolean; language?: string; usb?: boolean; address?: string | null; refuseFiles?: boolean; devices?: unknown[]; store?: Record<string, unknown> }
+interface Options { english?: boolean; drive?: object; language?: string; usb?: boolean; address?: string | null; refuseFiles?: boolean; devices?: unknown[]; store?: Record<string, unknown> }
 interface Tv { opened: string[]; state(): string; time(): number; rate(): number; closed(): number; chosen: string[]; exited: number; plug(on: boolean): void; tick(ms: number): void; end(): void; fail(): void; failPrepare(n: number): void; duration(ms: number): void; network(on: boolean): void; saver: number[]; sought: number }
 /** The TV this app sees: player, drives, network and remote, all made up. */
 export async function open(page: Page, options: Options = {}): Promise<string[]> {
@@ -37,7 +38,7 @@ export async function open(page: Page, options: Options = {}): Promise<string[]>
         setSpeed(n: number) { rate = n; }, stop() { state = 'IDLE'; }, close() { state = 'NONE'; closed++; }, getTotalTrackInfo: () => tracks, getCurrentStreamInfo: () => tracks.slice(0, 1), setSelectTrack(type: string, index: number) { tv.chosen.push(type + index); },
       },
     } });
-  }, { drive: options.english ? ENGLISH : DRIVE, language: options.language ?? 'zh-CN', usb: options.usb ?? false, address: options.address ?? null, refuseFiles: options.refuseFiles ?? false, devices: options.devices, store: options.store, hour: HOUR });
+  }, { drive: options.drive ?? (options.english ? ENGLISH : DRIVE), language: options.language ?? 'zh-CN', usb: options.usb ?? false, address: options.address ?? null, refuseFiles: options.refuseFiles ?? false, devices: options.devices, store: options.store, hour: HOUR });
   await page.goto('/'); await page.evaluate(() => { document.getElementById('av-player')!.style.visibility = 'hidden'; }); return errors;
 }
 export const tv = <T>(page: Page, use: (tv: Tv) => T): Promise<T> => page.evaluate(`(${use.toString()})(globalThis.tv)`) as Promise<T>;
@@ -47,12 +48,14 @@ export const playing = (page: Page) => expect.poll(() => tv(page, t => t.state()
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const folder = (id: string, title: string) => `<container id="${id}"><dc:title>${title}</dc:title></container>`;
 const video = (id: string, title: string, date = '2026-01-01') => `<item id="${id}"><dc:title>${title}</dc:title><dc:date>${date}T08:00:00</dc:date><res protocolInfo="http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN">${BASE}/Thumbnails/${id}.jpg</res><res duration="1:00:00.000" resolution="1920x1080" protocolInfo="http-get:*:video/mp4:*">${BASE}/MediaItems/${id}.mp4</res></item>`;
-const shelves: Record<string, string[]> = { '0': [folder('1', 'Music'), folder('2', 'Videos')], '2': [folder('20', 'Folder')], '20': [folder('30', '示例剧集'), folder('31', '家庭录像'), video('v9', '单独视频')], '30': [video('v10', '第10集'), video('v2', '第2集', '2026-03-01'), video('v1', '第1集')], '31': Array.from({ length: 30 }, (_, i) => video(`h${i}`, `录像 ${i + 1}`)) };
+const picture = (id: string, title: string) => `<item id="${id}"><dc:title>${title}</dc:title><res protocolInfo="http-get:*:image/jpeg:*">${BASE}/MediaItems/${id}.jpg</res></item>`;
+const shelves: Record<string, string[]> = { '0': [folder('1', 'Music'), folder('3', 'Pictures'), folder('2', 'Videos')], '3': [folder('32', 'Folder')], '32': [picture('p1', '合影'), picture('p2', '日出')], '2': [folder('20', 'Folder')], '20': [folder('30', '示例剧集'), folder('31', '家庭录像'), video('v9', '单独视频')], '30': [video('v10', '第10集'), video('v2', '第2集', '2026-03-01'), video('v1', '第1集')], '31': Array.from({ length: 30 }, (_, i) => video(`h${i}`, `录像 ${i + 1}`)) };
 const englishShelves: typeof shelves = { ...shelves, '20': [folder('31', 'Family videos'), folder('30', 'Sample series')], '31': ['A day by the sea', 'Birthday', 'Camping', 'First snow', 'Garden party', 'Holiday, part 1', 'Holiday, part 2', 'Mountain hike', ...Array.from({ length: 22 }, (_, i) => `Trip ${i + 1}`)].map((title, i) => video(`h${i}`, title)) };
 /** A media server at one address; every other address refuses. */
 export async function mediaServer(page: Page, state = { down: false }, english = false): Promise<string[]> {
   const asked: string[] = []; await page.route(/^http:\/\/192\.168\.1\.\d+:(8200|9000)\//, async route => {
     const url = route.request().url(), headers = { 'Access-Control-Allow-Origin': '*' }; asked.push(url); if (state.down || !url.startsWith(BASE)) return route.abort();
+    if (/MediaItems.*jpg$/.test(url)) return route.fulfill({ headers, contentType: 'image/jpeg', body: Buffer.from(photo(1, '2024:05:03 18:20:00', url.includes('p1'))) });
     if (url.endsWith('.jpg')) { const hue = [...url].reduce((n, c) => n + c.charCodeAt(0) * 7, 0) % 360; return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${hue} 35% 38%)"/><circle cx="240" cy="60" r="34" fill="hsl(${hue} 50% 70%)"/><path d="M0 180 110 80 200 180ZM140 180 230 110 320 180Z" fill="hsl(${hue} 40% 22%)"/></svg>` }); }
     if (url.endsWith('/rootDesc.xml')) return route.fulfill({ headers, contentType: 'text/xml', body: '<root><device><friendlyName>客厅 NAS</friendlyName><service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/ctl/ContentDir</controlURL></service></device></root>' });
     const rows = (english ? englishShelves : shelves)[/<ObjectID>([^<]*)</.exec(route.request().postData() ?? '')?.[1] ?? ''] ?? []; return route.fulfill({ headers, contentType: 'text/xml', body: `<Result>${esc(`<DIDL-Lite>${rows.join('')}</DIDL-Lite>`)}</Result><NumberReturned>${rows.length}</NumberReturned><TotalMatches>${rows.length}</TotalMatches>` });
