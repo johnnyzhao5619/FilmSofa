@@ -1,4 +1,4 @@
-import { DomainError, type ErrorCode } from '../contracts/index.ts';
+import { coded, DomainError, type ErrorCode } from '../contracts/index.ts';
 import { fileUrl, hostOf, lanHosts, parseShareEntries, shareServer, sharePath, type NasEntry, type NasServer } from '../contracts/nas.ts';
 import type { SmbIssue } from '../media/smb-client.ts';
 import type { KeyManagerDataApi } from './keymanager-data-api.ts';
@@ -33,6 +33,11 @@ export class ShareLogins {
   }
   /** One share, or all of them. */
   async forget(host?: string): Promise<boolean> { if (host === undefined) this.session.clear(); else this.session.delete(host); return this.write(host === undefined ? [] : this.stored().filter(v => v.host !== host)); }
+  /** The same computer at a new address. */
+  async move(from: string, to: string): Promise<void> {
+    const login = this.read(from), stored = this.stored(); if (!login) return; if (this.session.delete(from)) this.session.set(to, { ...login, host: to });
+    if (stored.some(v => v.host === from)) await this.write(stored.filter(v => v.host !== to).map(v => v.host === from ? { ...v, host: to } : v));
+  }
   private write(logins: ShareLogin[]): Promise<boolean> {
     try { this.api?.removeData({ name: ALIAS }); } catch { /* nothing kept */ }
     if (!logins.length) return Promise.resolve(true);
@@ -69,6 +74,8 @@ export class NasShare {
   private async ready(base: string, signal?: AbortSignal): Promise<void> { if (base.startsWith('usb:')) return; const host = hostOf(base); if (this.connected !== host || !this.worker) await this.connect(host, this.logins.read(host), signal); }
   async list(server: NasServer, folder: string, signal: AbortSignal): Promise<NasEntry[]> { await this.ready(server.base, signal); return parseShareEntries(await this.call({ kind: 'list', path: folder }, signal), server.base, folder); }
   async find(own: string, signal: AbortSignal): Promise<NasServer[]> { return (await this.call<{ host: string; name: string }[]>({ kind: 'find', hosts: lanHosts(own) }, signal)).map(x => shareServer(x.host, x.name)); }
+  /** Is there something at this address? Asked beside the connection in use, which it leaves alone. A TV that cannot ask does not say no. */
+  async answers(host: string): Promise<boolean> { try { return (await this.call<{ host: string }[]>({ kind: 'find', hosts: [host] })).some(x => x.host === host); } catch (error) { return coded(error) === 'unsupported'; } }
   /** The loopback address the TV's player opens for one file; the previous one stops working. */
   async play(url: string, signal: AbortSignal): Promise<string> { await this.ready(url, signal); return this.call({ kind: 'play', path: this.place(url), usb: url.startsWith('usb:') }, signal); }
   private place(url: string): string { const path = sharePath(fileUrl(url)); return url.startsWith('usb:') ? `${hostOf(url)}/${path}` : path; }

@@ -37,8 +37,8 @@ export interface NasRun {
   readonly list?: { readonly folder: string; readonly videos: readonly NasVideo[]; at(): number; choose(index: number): NasVideo };
 }
 /** `from`: where the first video starts, when the viewer already chose; later ones follow the setting. */
-export interface NasPlayerServices { from?: number | undefined; store: NasStore; closed?(): void; /** For one video between photos: called at its end or when it cannot be played; the player then closes itself. */ finished?(): void; }
-const JUMP_MS = 10000, AUTO_SEEK_MS = 1200, SKIP_MS = 4000, MAX_SKIPS = 3;
+export interface NasPlayerServices { from?: number | undefined; store: NasStore; closed?(): void; /** Does the device of this address answer? */ here?(url: string): Promise<boolean>; /** For one video between photos: called at its end or when it cannot be played; the player then closes itself. */ finished?(): void; }
+const JUMP_MS = 10000, AUTO_SEEK_MS = 1200, SKIP_MS = 4000, MAX_SKIPS = 3, LOST_STEP_MS = 3000, LOST_MS = 90000;
 const SIZES: readonly CaptionSize[] = ['small', 'medium', 'large'], SIZE_SCALE = { small: 0.8, medium: 1, large: 1.3 };
 const SHIFT_MS = 500, SILENT = /^(?:a_)?(dts|dca|true-?hd|mlp)/i;
 /** Whether the TV's player opens files on a USB drive by itself. Samsung does not say so; once it refuses one, the rest of this run goes through the app. */
@@ -71,6 +71,8 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     panel.className = 'media-panel vod-panel'; timeline.setAttribute('role', 'timer'); status.setAttribute('role', 'status'); caption.className = 'nas-caption'; caption.hidden = true;
     let video = first, session: MediaSession | undefined, backend: AvplayBackend | undefined;
     let busy = true, blocked = false, automatic = true, subtitles = store.view().subtitles !== 'off', rateNow: VodRate = store.view().rate, header: MatroskaTrack[] = [], fill = false, failed = false, wokeUp = false, relayed = false, reached = 0, skips = 0, note = '', terminal = '', silent = '', tracksRead = false, fileRead = false, savedAt = 0, choices = 0, shift = 0, kept = 0, known = 0;
+    /** `lost`: when and where the connection broke. `resting`: the viewer had paused. */
+    let lost: { since: number; at: number } | undefined, waiting = false, resting = false;
     /** `away`: until the app is in front again. `cut`: what was stopped for that. `begun`: the open video has told its time. */
     let away: Promise<void> | undefined, arrive = () => {}, cut: { paused: boolean; shift: number } | undefined, held = false, begun = false;
     /** The viewer's track choice goes on to the next episode: same language, else same place in the list. */
@@ -93,7 +95,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     const resumeAt = () => run.resume && store.view().resume !== 'start' ? store.progress(video).at : 0;
     /** One decoder at a time: the next file opens only after the previous one confirmed it is closed. */
     async function open(next: NasVideo, from?: number, paused = false): Promise<void> {
-      busy = true; cut = undefined; kept = 0; begun = false; quiet(); terminal = ''; note = ''; silent = ''; tracksRead = fileRead = failed = false; if (next !== video) wokeUp = false; update();
+      busy = true; cut = undefined; kept = 0; begun = false; quiet(); terminal = ''; note = ''; silent = ''; tracksRead = fileRead = failed = false; if (next !== video) { wokeUp = false; lost = undefined; } update();
       if (session && !(await session.close()).closed) { blocked = true; terminal = t('notClosed'); update(); return; }
       await away; if (owner.signal.aborted) return;
       texts = new AbortController(); if (next !== video) known = 0; video = next; savedAt = 0; header = []; backend = undefined; relayed = false;
@@ -110,21 +112,32 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       }, source => { backend = createNasPlayer(source.url, relayed && next.url.startsWith('usb:')); if (backend) backend.onSubtitle = showCaption; return backend; }, (outcome, closure, failure) => {
         if (current !== session) return;
         if (owner.signal.aborted) return;
-        quiet(); let skipping = false;
+        const moved = kept || shift; quiet(); let skipping = false;
         if (!closure.closed) { blocked = true; terminal = t('notClosed'); }
         else if (outcome === 'ended' && services.finished) { finish(); return; }
         else if (outcome === 'ended') { terminal = t('ended'); if (automatic) { void go(1, true); return; } }
         else if (next.url.startsWith('usb:') && !relayed && reached === at) { usbDirect = false; void open(next, at); return; }
         else if (failure?.reason === 'timeout' && reached === at && !wokeUp) { wokeUp = true; void open(next, at).then(() => { note = t('waking'); }); return; }
         else if (services.finished) { usbDirect = true; finish(); return; }
-        else if (failure?.reason !== 'unsupported' && Math.abs(reached - at) > 5000) { failed = true; terminal = t('interrupted', clockTime(reached / 1000)); }
+        else if (failure?.reason !== 'unsupported' && !next.url.startsWith('usb:') && (lost ? Date.now() - lost.since < LOST_MS : Math.abs(reached - at) > 5000)) { void reconnect(next, moved); return; }
+        else if (failure?.reason !== 'unsupported' && (lost || Math.abs(reached - at) > 5000)) { lost = undefined; failed = true; terminal = t('interrupted', clockTime(reached / 1000)); }
         else { usbDirect = true; /* the app's own way failed too: the file was at fault, not the TV */ failed = true; terminal = failureText(failure); if (automatic && ++skips < MAX_SKIPS) { terminal = t('failNext', terminal); skipping = true; skipTimer = setTimeout(() => { void go(1, true); }, SKIP_MS); } }
         update(); if (failed && !skipping) layer.reveal('nas-retry');
       }, 13000, seen => {
-        if (seen.timeMs > 0) { reached = seen.timeMs; begun ||= seen.reason === 'tick'; } if (seen.durationMs) known = seen.durationMs; if (seen.timeMs > 5000) skips = 0;
+        if (seen.timeMs > 0) { reached = seen.timeMs; begun ||= seen.reason === 'tick'; if (lost && seen.reason === 'tick' && seen.timeMs > lost.at + 5000) lost = undefined; } if (seen.durationMs) known = seen.durationMs; if (seen.timeMs > 5000) skips = 0;
         if (run.resume && run.where && seen.durationMs && (seen.reason !== 'tick' || Math.abs(seen.timeMs - savedAt) >= 10000)) { savedAt = seen.timeMs; const { folder, device, above } = run.where(); store.observe(next, seen.timeMs, seen.durationMs, folder, device, above); }
       });
       session = current; busy = false; held = paused; current.start(at, paused, rateNow); update();
+    }
+    /** The device went away in the middle: the player waits for it and goes on from the same place by itself. */
+    async function reconnect(next: NasVideo, moved: number): Promise<void> {
+      const mine = lost ??= { since: Date.now(), at: reached }, paused = resting; busy = waiting = true; begun = false; update();
+      for (;;) {
+        await new Promise(done => setTimeout(done, LOST_STEP_MS)); if (owner.signal.aborted) return; const here = await (services.here?.(next.url) ?? true); if (owner.signal.aborted) return;
+        if (here) { waiting = false; void open(next, reached, paused); kept = moved; return; }
+        if (Date.now() - mine.since >= LOST_MS) break;
+      }
+      lost = undefined; busy = waiting = false; failed = true; terminal = t('interrupted', clockTime(reached / 1000)); update(); layer.reveal('nas-retry');
     }
     const finish = () => { services.finished!(); void shell.closeOwnedBranch(owner); }; let bare = !!services.finished;
     /** Another app must get the decoder; the player itself stays and goes on from the same place. */
@@ -259,12 +272,12 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     });
     function update(): void {
       if (owner.signal.aborted) return;
-      if (terminal) panel.classList.remove('bare'); const s = media(), available = ready(), playing = s?.state === 'playing'; if (playing) held = false;
+      if (terminal) panel.classList.remove('bare'); const s = media(), available = ready(), playing = s?.state === 'playing'; if (playing) held = false; if (playing || s?.state === 'paused') resting = !playing;
       // DTS and TrueHD are the usual reason for a picture without sound: say it once the file tells its tracks.
       if (available && playing && !tracksRead && (s?.timeMs ?? 0) > 1500) { tracksRead = true; if (fill) backend?.setFill(true); void readTracks(video); }
       if (feed && s && !s.seeking && !busy && ['playing', 'paused'].includes(s.state)) view.show(feed.script, feed.at(Math.max(0, clock.frame({ source: video.url, timeMs: s.timeMs, durationMs: length(), playing, seeking: false, buffering: !!s.buffering, rate: s.acceptedRate ?? 1 }, performance.now()) - shift)), { aspect: file?.aspect ?? 0, fill, scale: SIZE_SCALE[store.view().caption] }); else view.clear();
       setText(title, video.title);
-      setText(status, [terminal || (busy || !s || ['loading', 'preparing', 'ready', 'closing'].includes(s.state) ? t('loading') : s.seeking ? t('seeking') : s.buffering ? t('buffering') : ''), terminal ? '' : silent, note].filter(Boolean).join(' · '));
+      setText(status, [terminal || (waiting ? t('reconnecting') : busy || !s || ['loading', 'preparing', 'ready', 'closing'].includes(s.state) ? t('loading') : s.seeking ? t('seeking') : s.buffering ? t('buffering') : ''), terminal ? '' : silent, note].filter(Boolean).join(' · '));
       const feels = !store.kids ? '' : terminal ? 'sorry' : busy || !s || ['loading', 'preparing', 'ready', 'closing'].includes(s.state) || s.buffering ? 'busy' : ''; if (feels !== felt) tell(mood, felt = feels);
       for (const b of [previous, following]) setDisabled(b, busy || blocked);
       // Pause stays reachable during a jump: Down from the bar would land on Previous and the next OK would change the video.

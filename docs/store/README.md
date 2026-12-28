@@ -18,7 +18,11 @@ Sit down, pick up the remote and watch your own videos.
 - The next episode starts by itself, with the same subtitles, sound and speed.
 - Subtitles inside the video or in a file next to it, with size and timing you can change.
 - Choose the sound track, playback speed from 0.5× to 2×, and picture shape. Shuffle a whole folder.
-- Browse your photos, or let the TV be a photo frame: choose the folders, the order and the time per photo.
+- Browse your photos, or let the TV be a photo frame. One press starts it; choose folders, order and time per photo if you like.
+- Playlists: name one, add folders or videos, and it gets its own card on the first page. Hide or move any card.
+- If a device is off, the first page says so and the rest still plays. If it goes away in the middle, the app reconnects and goes on from the same place.
+- Kids mode: big picture cards with only the videos you ticked, a time limit you set, and a PIN for the way out.
+- Folders you make private open only with the PIN.
 - English, Simplified Chinese, French, Japanese and Korean.
 
 FilmSofa contains no films or channels. It only reads your files, collects no data and shows no ads. Open source under the MIT License.
@@ -35,7 +39,7 @@ FilmSofa contains no films or channels. It only reads your files, collects no da
 | --- | --- |
 | `icon-512x423.png` | 512 × 423 |
 | `logo-1920x1080.png` (transparent) and `background-1920x1080.png` | 1920 × 1080 |
-| `screenshot-1-home.jpg` to `screenshot-4-covers.jpg` | 1920 × 1080, under 500 kB each |
+| `screenshot-1-home.jpg` to `screenshot-4-kids.jpg` | 1920 × 1080, under 500 kB each |
 
 ## How to test without a NAS
 
@@ -44,8 +48,9 @@ FilmSofa contains no films or channels. It only reads your files, collects no da
 3. Press OK on the drive, on the folder and on a video. It plays.
 4. After a minute press Back twice. The list is back on the same video and shows where you stopped. On the first page it is now under "Continue watching".
 5. Copy a folder with some photos (JPEG) to the drive too. Open it: small pictures appear. OK shows one, Left and Right change it, OK starts and stops the slideshow.
-6. Choose "Add to photo frame" in that folder, go back to the first page, open "Photo frame" and press "Start".
-7. Pull out the drive. It disappears from the first page.
+6. Go back to the first page and press OK on "Photo frame". The photos play one after the other.
+7. Press OK on "Kids mode", tick a folder, press "Start kids mode" and choose a PIN. From then on one press goes in. Going in never asks for the PIN; "For parents" does, and ends it.
+8. Pull out the drive. It disappears from the first page.
 
 With a computer: share a folder, connect the computer to the same network as the TV, and choose "Add device". FilmSofa asks for the user name and password only if the computer wants them.
 
@@ -53,14 +58,16 @@ With a computer: share a folder, connect the computer to the same network as the
 
 | Page | What is there | OK | Back |
 | --- | --- | --- | --- |
-| First page | Continue watching; My devices (USB drives, network devices, Photo frame, Add device); Settings | Plays on, or opens the device | Asks "Exit FilmSofa?". Back or "Stay" returns, "Exit" ends the app |
+| First page | Continue watching, Tidy up; Photo frame, Videos, Films, playlists, Edit first page; My devices (USB drives, network devices, Add device); Kids mode; Settings | Plays on, starts playing one after the other, or opens the page | Asks "Exit FilmSofa?". Back or "Stay" returns, "Exit" ends the app |
 | Folder | Shuffle, slideshow, add to photo frame, sort order, refresh; folders; videos with length and where you stopped; photos | Opens the folder or the photo, or plays the video | One folder up, to the same place |
 | Photo | The photo; its name, date and folder for five seconds; Left and Right change it, Down opens options | Starts and stops the slideshow | The folder or the photo frame page |
-| Photo frame | Start; folders, folders inside, what to show, order, time per photo, photo size, text on the picture | Starts, or opens the choice | First page |
+| Edit first page | A row for each card, New playlist | Opens the card's page, or asks for a name | First page |
+| Photo frame (from Edit first page) | Start; folders, what to show, order, time per photo, photo size, text on the picture, shown or hidden, place | Starts, or opens the choice | Edit first page |
 | Player | Title, progress bar, previous, play/pause, next, subtitles, sound, settings | Runs the button; on the bar, jumps to the chosen time | Hides the controls, then ends the video |
 | Player settings | Speed, picture shape, subtitle size and timing, play next, from the beginning, playlist | Changes the setting; Left and Right move the subtitles in time | Back to the player |
 | Add device | Devices found; search again; "Device not listed?" to type an address | Adds and opens the device | First page |
 | Sign in | User name, password, remember | Connects | Closes the keyboard, then the page |
+| Kids mode | Half-watched videos, a card for each ticked folder or video, the sofa that picks one, For parents | Opens the folder, or plays; For parents asks for the PIN | Asks with two pictures whether to leave the app |
 | Settings | Language, half-watched videos, clear watch history, manage devices, about | Opens the choice | First page |
 
 Remote keys: arrows, OK, Back, Play/Pause, Play, Pause, Stop, Rewind and Fast forward.

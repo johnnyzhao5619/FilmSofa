@@ -45,7 +45,7 @@ export const tv = <T>(page: Page, use: (tv: Tv) => T): Promise<T> => page.evalua
 export const at = (page: Page, id: string) => page.locator(`[data-focus-id="${id}"]`);
 export const press = async (page: Page, ...keys: string[]) => { for (const key of keys) await page.keyboard.press({ ok: 'Enter', back: 'Escape', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[key] ?? key); };
 /** The page for choosing what one of the first page's cards plays. */
-export const choosing = async (page: Page, which: 'photos' | 'videos' | 'films') => { await at(page, 'home-set').click(); await at(page, `play-set-${['photos', 'videos', 'films'].indexOf(which)}`).click(); await expect(at(page, 'frame-places')).toBeVisible(); };
+export const choosing = async (page: Page, which: 'photos' | 'videos' | 'films') => { await at(page, 'home-set').click(); await at(page, `card-${which}`).click(); await expect(at(page, 'frame-places')).toBeVisible(); };
 /** A line behind “More” of a folder. */
 export const more = async (page: Page, name: string) => { await at(page, 'files-more').click(); await page.getByRole('dialog').getByRole('button', { name }).click(); };
 export const playing = (page: Page) => expect.poll(() => tv(page, t => t.state())).toBe('PLAYING');
@@ -55,14 +55,14 @@ const video = (id: string, title: string, date = '2026-01-01') => `<item id="${i
 const picture = (id: string, title: string) => `<item id="${id}"><dc:title>${title}</dc:title><res protocolInfo="http-get:*:image/jpeg:*">${BASE}/MediaItems/${id}.jpg</res></item>`;
 const shelves: Record<string, string[]> = { '0': [folder('1', 'Music'), folder('3', 'Pictures'), folder('2', 'Videos')], '3': [folder('32', 'Folder')], '32': [picture('p1', '合影'), picture('p2', '日出')], '2': [folder('20', 'Folder')], '20': [folder('30', '示例剧集'), folder('31', '家庭录像'), video('v9', '单独视频')], '30': [video('v10', '第10集'), video('v2', '第2集', '2026-03-01'), video('v1', '第1集')], '31': Array.from({ length: 30 }, (_, i) => video(`h${i}`, `录像 ${i + 1}`)) };
 const englishShelves: typeof shelves = { ...shelves, '20': [folder('31', 'Family videos'), folder('30', 'Sample series')], '31': ['A day by the sea', 'Birthday', 'Camping', 'First snow', 'Garden party', 'Holiday, part 1', 'Holiday, part 2', 'Mountain hike', ...Array.from({ length: 22 }, (_, i) => `Trip ${i + 1}`)].map((title, i) => video(`h${i}`, title)) };
-/** A media server at one address; every other address refuses. */
-export async function mediaServer(page: Page, state = { down: false }, english = false): Promise<string[]> {
+/** A media server at one address, `base`; every other address refuses. */
+export async function mediaServer(page: Page, state: { down: boolean; base?: string } = { down: false }, english = false): Promise<string[]> {
   const asked: string[] = []; await page.route(/^http:\/\/192\.168\.1\.\d+:(8200|9000)\//, async route => {
-    const url = route.request().url(), headers = { 'Access-Control-Allow-Origin': '*' }; asked.push(url); if (state.down || !url.startsWith(BASE)) return route.abort();
+    const url = route.request().url(), headers = { 'Access-Control-Allow-Origin': '*' }, base = state.base ?? BASE; asked.push(url); if (state.down || !url.startsWith(base)) return route.abort();
     if (/MediaItems.*jpg$/.test(url)) return route.fulfill({ headers, contentType: 'image/jpeg', body: Buffer.from(photo(1, '2024:05:03 18:20:00', url.includes('p1'))) });
     if (url.endsWith('.jpg')) { const hue = [...url].reduce((n, c) => n + c.charCodeAt(0) * 7, 0) % 360; return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${hue} 35% 38%)"/><circle cx="240" cy="60" r="34" fill="hsl(${hue} 50% 70%)"/><path d="M0 180 110 80 200 180ZM140 180 230 110 320 180Z" fill="hsl(${hue} 40% 22%)"/></svg>` }); }
-    if (url.endsWith('/rootDesc.xml')) return route.fulfill({ headers, contentType: 'text/xml', body: '<root><device><friendlyName>客厅 NAS</friendlyName><service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/ctl/ContentDir</controlURL></service></device></root>' });
-    const rows = (english ? englishShelves : shelves)[/<ObjectID>([^<]*)</.exec(route.request().postData() ?? '')?.[1] ?? ''] ?? []; return route.fulfill({ headers, contentType: 'text/xml', body: `<Result>${esc(`<DIDL-Lite>${rows.join('')}</DIDL-Lite>`)}</Result><NumberReturned>${rows.length}</NumberReturned><TotalMatches>${rows.length}</TotalMatches>` });
+    if (url.endsWith('/rootDesc.xml')) return route.fulfill({ headers, contentType: 'text/xml', body: '<root><device><friendlyName>客厅 NAS</friendlyName><UDN>uuid:1b2c-sample</UDN><service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/ctl/ContentDir</controlURL></service></device></root>' });
+    const rows = (english ? englishShelves : shelves)[/<ObjectID>([^<]*)</.exec(route.request().postData() ?? '')?.[1] ?? ''] ?? []; return route.fulfill({ headers, contentType: 'text/xml', body: `<Result>${esc(`<DIDL-Lite>${rows.join('').split(BASE).join(base)}</DIDL-Lite>`)}</Result><NumberReturned>${rows.length}</NumberReturned><TotalMatches>${rows.length}</TotalMatches>` });
   }); return asked;
 }
 /** Shared folders on a computer that wants a name and a password. The real worker is tested on its own against a real server. */

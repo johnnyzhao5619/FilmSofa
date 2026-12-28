@@ -38,7 +38,7 @@ test('OK starts and stops the show, which leaves out what the TV cannot open and
   await page.waitForTimeout(5500); expect(await shown(page)).toBe('1'); await press(page, 'back'); expect((await tv(page, t => t.saver)).at(-1)).toBe(1); expect(errors).toEqual([]);
 });
 test('the photo frame: one press plays everything; with folders chosen it shows every photo of all of them before any comes again', async ({ page }) => {
-  const errors = await open(page, { usb: true, drive: DRIVE }); await expect(page.locator('.play .row-note')).toHaveText(['全部照片', '全部视频', '名叫“电影”的文件夹', '文件夹和顺序']);
+  const errors = await open(page, { usb: true, drive: DRIVE }); await expect(page.locator('.play .row-note')).toHaveText(['全部照片', '全部视频', '名叫“电影”的文件夹', '卡片和播放单']);
   const five = async () => { const seen: string[] = []; for (let i = 0; i < 5; i++) { await expect.poll(() => shown(page)).not.toBe(seen.at(-1) ?? ''); seen.push((await shown(page))!); await press(page, 'right'); } expect([...seen].sort()).toEqual(['1', '2', '4', 'a', 'b']); return seen; };
   await at(page, 'home-frame').focus(); await press(page, 'ok'); await five(); await press(page, 'back'); await expect(at(page, 'home-frame')).toBeFocused();
   await choosing(page, 'photos'); await expect(at(page, 'frame-places')).toContainText('全部照片'); await at(page, 'frame-places').focus(); await press(page, 'ok'); await expect(page.locator('h1')).toHaveText('U 盘'); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(at(page, 'pick-start')).toBeDisabled();

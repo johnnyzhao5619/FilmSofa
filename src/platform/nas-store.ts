@@ -1,12 +1,12 @@
 import { DomainError, type Language } from '../contracts/index.ts';
 import { MAX_MEDIA_MS } from '../contracts/media-limits.ts';
 import { VOD_RATES, type VodRate } from '../contracts/rates.ts';
-import { inside, nasKey, parseNasServer, parseNasVideo, RANGES_OF, type NasServer, type NasVideo, type RangeKind, type Where } from '../contracts/nas.ts';
-const DEVICES = 'filmsofa.devices.v1', VIEW = 'filmsofa.view.v1', FRAME = 'filmsofa.frame.v1', RANGES = 'filmsofa.ranges.v1', KIDS = 'filmsofa.kids.v1', KIDS_TIME = 'filmsofa.kids-time.v1', KIDS_TIME_STEP_MS = 5000;
+import { hostOf, inside, isList, nasKey, parseNasServer, parseNasVideo, RANGES_OF, type ListKind, type NasServer, type NasVideo, type RangeKind, type Where } from '../contracts/nas.ts';
+const DEVICES = 'filmsofa.devices.v1', VIEW = 'filmsofa.view.v1', FRAME = 'filmsofa.frame.v1', RANGES = 'filmsofa.ranges.v1', KIDS = 'filmsofa.kids.v1', KIDS_TIME = 'filmsofa.kids-time.v1', CARDS = 'filmsofa.cards.v1', KIDS_TIME_STEP_MS = 5000;
 /** What was watched, apart for everybody, for private folders and for kids mode. */
 const BOOKS = { home: ['filmsofa.positions.v1', 'filmsofa.recent.v1'], private: ['filmsofa.private-positions.v1', 'filmsofa.private-recent.v1'], kids: ['filmsofa.kids-positions.v1', 'filmsofa.kids-recent.v1'] } as const;
 export type Book = keyof typeof BOOKS;
-export const MAX_SHIFT_MS = 60000;
+export const MAX_SHIFT_MS = 60000, MAX_LISTS = 12, MAX_NAME = 30;
 const KEEP_DEVICES = 24, /* shortcut: 200 ticked folders each, raise it when somebody has more */ KEEP_PLACES = 200, KEEP = 500, RECENTS = 12, NEAR_END_MS = 60000, MIN_MS = 30000;
 type StorageApi = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 /** Languages a viewer can ask for, by the codes the files use. */
@@ -20,7 +20,9 @@ export type NasResume = 'continue' | 'ask' | 'start' | 'off';
 export interface NasView { order: 'name' | 'date'; caption: CaptionSize; resume: NasResume; language: 'auto' | Language; /** How every video starts; what is changed while one plays is for that time only. */ rate: VodRate; sound: 'auto' | TrackLanguage; subtitles: 'auto' | 'off' | TrackLanguage; kidsMinutes: typeof KIDS_MINUTES[number]; }
 /** A chosen folder; with `film` only this one video of it. */
 export interface FramePlace extends Where { title: string; film?: NasVideo }
-export interface Range { places: FramePlace[]; order: 'shuffle' | 'albums' | 'name' }
+export interface Range { places: FramePlace[]; order: 'shuffle' | 'albums' | 'name'; /** Of a playlist. */ name?: string }
+/** What the first page starts with one press: the three that are always there, and the viewer's own playlists. */
+export type CardKind = 'photos' | 'videos' | 'films' | ListKind;
 export const FRAME_SECONDS = [10, 5, 30, 60, 300, 1800] as const;
 export type FrameSeconds = typeof FRAME_SECONDS[number];
 /** `order`: everything together at random, one random folder after the other, or by name. */
@@ -45,7 +47,16 @@ export class NasStore {
   devices(): NasServer[] { const rows = this.read(DEVICES); return Array.isArray(rows) ? rows.slice(0, KEEP_DEVICES).flatMap(row => { try { return [parseNasServer(row)]; } catch { return []; } }) : []; }
   remember(...found: NasServer[]): boolean { const known = this.devices(); return this.write(DEVICES, [...known, ...found.filter(d => !known.some(k => k.base === d.base))].slice(0, KEEP_DEVICES)); }
   /** Also drops its half-watched videos and its chosen folders. What was private stays so: taking a device out and adding it again must not open it. */
-  forget(device: NasServer): void { this.write(DEVICES, this.devices().filter(d => d.base !== device.base)); for (const book of Object.keys(BOOKS) as Book[]) this.write(BOOKS[book][1], this.recents(book).filter(r => r.device.base !== device.base)); for (const kind of RANGES_OF) if (kind !== 'private') this.keepRange(kind, { places: this.range(kind).places.filter(p => p.device.base !== device.base) }); }
+  forget(device: NasServer): void { this.write(DEVICES, this.devices().filter(d => d.base !== device.base)); for (const book of Object.keys(BOOKS) as Book[]) this.write(BOOKS[book][1], this.recents(book).filter(r => r.device.base !== device.base)); for (const kind of this.kinds()) if (kind !== 'private') this.keepRange(kind, { places: this.range(kind).places.filter(p => p.device.base !== device.base) }); }
+  /** What a media server says about itself: devices were once kept without its number, and setting it up anew changes it. */
+  learn({ base, name, id }: NasServer): void { const known = this.devices(); if (id && known.some(d => d.base === base && d.name === name && d.id !== id)) this.write(DEVICES, known.map(d => d.base === base ? { ...d, id } : d)); }
+  /** The same device at a new address: its folders in every set, also the private ones, and what was watched of it go along. */
+  move(from: NasServer, to: NasServer): void {
+    const url = (text: string) => text.replace(`//${hostOf(from.base)}`, `//${hostOf(to.base)}`), film = (v: NasVideo): NasVideo => ({ ...v, url: url(v.url), picture: url(v.picture), ...(v.cover ? { cover: { ...v.cover, url: url(v.cover.url) } } : {}) }), mine = (w: Where) => w.device.base === from.base;
+    const known = this.devices(), twice = known.some(d => d.base === to.base); this.write(DEVICES, known.flatMap(d => d.base !== from.base ? [d] : twice ? [] : [to]));
+    for (const kind of this.kinds()) this.keepRange(kind, { places: this.range(kind).places.map(p => mine(p) ? { ...p, device: to, ...(p.film ? { film: film(p.film) } : {}) } : p) });
+    for (const book of Object.keys(BOOKS) as Book[]) this.write(BOOKS[book][1], this.recents(book).map(r => mine(r) ? { ...r, device: to, video: film(r.video) } : r));
+  }
   private get mine(): Book { return this.kids ? 'kids' : 'home'; }
   /** Where to continue, how long the video is when that is known, and whether it was seen to its end. */
   progress(video: NasVideo): { at: number; length: number; done: boolean } {
@@ -82,9 +93,24 @@ export class NasStore {
   keepFrame(change: Partial<Frame>): boolean { return this.write(FRAME, { ...this.frame(), ...change }); }
   range(kind: RangeKind): Range {
     if (kind === 'photos') return this.frame(); const v = (this.read(RANGES) as Partial<Record<RangeKind, Partial<Range>>> | null)?.[kind];
-    return { places: places(v?.places), order: one(v?.order, ['shuffle', 'name']) };
+    return { places: places(v?.places), order: one(v?.order, ['shuffle', 'name']), ...(isList(kind) ? { name: typeof v?.name === 'string' ? v.name.slice(0, MAX_NAME) : '' } : {}) };
   }
   keepRange(kind: RangeKind, change: Partial<Range>): boolean { return kind === 'photos' ? this.keepFrame(change) : this.write(RANGES, { ...this.read(RANGES) as object | null, [kind]: { ...this.range(kind), ...change } }); }
+  /** The viewer's own playlists, the oldest first. */
+  lists(): ListKind[] { return Object.keys(this.read(RANGES) as object | null ?? {}).filter(isList).slice(0, MAX_LISTS); }
+  private kinds(): RangeKind[] { return [...RANGES_OF, ...this.lists()]; }
+  /** Nothing when there are too many already, or the TV's storage is full. */
+  addList(name: string): ListKind | undefined {
+    const lists = this.lists(); let n = 1; while (lists.includes(`list-${n}`)) n++; const kind: ListKind = `list-${n}`; return lists.length < MAX_LISTS && this.keepRange(kind, { name, order: 'name' }) ? kind : undefined;
+  }
+  dropList(kind: ListKind): void { const { [kind]: _gone, ...rest } = this.read(RANGES) as Record<string, unknown>; this.write(RANGES, rest); this.showCard(kind, true); }
+  private layout(): { order: unknown[]; hidden: unknown[] } { const v = this.read(CARDS) as { order?: unknown; hidden?: unknown } | null, list = (value: unknown): unknown[] => Array.isArray(value) ? value : []; return { order: list(v?.order), hidden: list(v?.hidden) }; }
+  /** The cards of the first page in the viewer's order; a new playlist comes last. */
+  cards(): CardKind[] { const all: CardKind[] = ['photos', 'videos', 'films', ...this.lists()], order = [...new Set(this.layout().order)].filter((kind): kind is CardKind => all.includes(kind as CardKind)); return [...order, ...all.filter(kind => !order.includes(kind))]; }
+  shown(kind: CardKind): boolean { return !this.layout().hidden.includes(kind); }
+  showCard(kind: CardKind, on: boolean): void { const { hidden } = this.layout(); this.write(CARDS, { order: this.cards(), hidden: [...hidden.filter(k => k !== kind), ...(on ? [] : [kind])] }); }
+  /** Puts a card right after another one, or first. */
+  placeCard(kind: CardKind, after?: CardKind): void { const order = this.cards().filter(k => k !== kind); order.splice(after ? order.indexOf(after) + 1 : 0, 0, kind); this.write(CARDS, { ...this.layout(), order }); }
   chosen(kind: RangeKind, place: FramePlace): boolean { return this.range(kind).places.some(p => samePlace(p, place)); }
   /** Ticks a folder or video, or takes the tick away; tells whether it is ticked now. What lies in a newly ticked folder needs no tick of its own any more. */
   tick(kind: RangeKind, place: FramePlace): boolean {
@@ -94,7 +120,7 @@ export class NasStore {
   }
   /** What becomes private leaves every other set, and what was watched of it goes to the private records. */
   private hide(place: Where): void {
-    for (const kind of RANGES_OF) if (kind !== 'private') this.keepRange(kind, { places: this.range(kind).places.filter(p => !inside(p, place)) });
+    for (const kind of this.kinds()) if (kind !== 'private') this.keepRange(kind, { places: this.range(kind).places.filter(p => !inside(p, place)) });
     for (const book of ['home', 'kids'] as const) for (const item of this.recents(book).filter(r => inside(r, place)).reverse()) {
       const key = nasKey(item.video), kept = this.positions(book).find(p => p[0] === key); this.erase(item.video, book); this.drop(item.video, 'private');
       this.write(BOOKS.private[1], [item, ...this.recents('private')].slice(0, RECENTS)); if (kept) this.write(BOOKS.private[0], [kept, ...this.positions('private').filter(p => p[0] !== key)].slice(0, KEEP));

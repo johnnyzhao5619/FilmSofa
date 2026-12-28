@@ -108,13 +108,14 @@ button:focus progress::-webkit-progress-value { background: var(--night); }
 .device-add:focus { box-shadow: none; background: var(--lamp); }
 .home .status { min-height: 42px; margin-top: 18px; color: var(--dusk); }
 .plays { margin-bottom: 26px; }
-.play-cards { display: flex; }
-.play { flex: 1; min-width: 0; display: flex; align-items: center; height: 112px; margin-right: 22px; padding: 0 32px; background: var(--seat); }
-.play:last-child { margin-right: 0; }
+.play-cards { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 22px; }
+.play-cards + .play-cards { margin-top: 22px; }
+.play { min-width: 0; display: flex; align-items: center; height: 112px; margin: 0; padding: 0 32px; background: var(--seat); }
+.away:not(:focus) { opacity: .55; }
 .play svg { flex: none; width: 52px; height: 52px; margin-right: 26px; color: var(--amber); }
 .play:focus svg { color: inherit; }
 .play-words { min-width: 0; }
-.play .row-name { display: block; font-weight: 700; }
+.play .row-name { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .play .row-note { display: block; margin: 0; font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .page > .film { margin-top: 36px; }
 .hints { margin-top: 34px; }
@@ -251,7 +252,7 @@ button:focus progress::-webkit-progress-value { background: var(--night); }
 @keyframes hop { 0%, 60%, 100% { transform: none; } 15% { transform: scale(1.06, .92); } 35% { transform: translateY(-38px) scale(.97, 1.04); } }
 @keyframes appear { to { opacity: 1; } }
 /* the time that is left: a sun that gets smaller */
-.kids-sun { position: fixed; z-index: 0; top: 44px; right: 330px; width: 92px; height: 92px; visibility: hidden; }
+.kids-sun { position: fixed; z-index: 0; top: 44px; right: 420px; width: 92px; height: 92px; visibility: hidden; }
 .kids-sun.seen { visibility: visible; }
 .kids-sun svg { display: block; width: 100%; height: 100%; stroke: none; stroke-linecap: butt; }
 .playing-media .kids-sun { z-index: 2; right: 96px; }

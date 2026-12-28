@@ -22,8 +22,8 @@ export function filmStrip(app: App, book: Book, { status, begin, changed }: Arou
   function frame(item: NasRecent, i: number): HTMLButtonElement {
     const b = button(`recent-${i}`, '', () => { void go(item); }), { at, length } = store.progress(item.video), words = length ? t('left', clockTime((length - at) / 1000)) : t('watchedTo', clockTime(at / 1000)), bar = el('progress'); bar.max = length || 1; bar.value = at; bar.hidden = !length; bar.setAttribute('aria-hidden', 'true');
     if (kids) { const kid = kidCard(b.dataset.focusId!, kids.look(item), item.video.title, true, () => { void go(item); }), { card } = kid; kids.covers.video(kid, item.video); kid.cover.append(bar); card.setAttribute('aria-label', `${item.video.title}, ${words}`); return card; }
-    b.className = 'frame'; if (item.video.picture) { const image = el('img'); image.alt = ''; image.decoding = 'async'; image.referrerPolicy = 'no-referrer'; image.onerror = () => image.remove(); image.src = item.video.picture; b.append(image); }
-    b.append(el('span', 'frame-name', item.video.title), el('span', 'frame-note', words), bar); b.setAttribute('aria-label', `${item.video.title}, ${words}`); return b;
+    const away = app.presence.away(item.device); b.className = `frame${away ? ' away' : ''}`; if (item.video.picture) { const image = el('img'); image.alt = ''; image.decoding = 'async'; image.referrerPolicy = 'no-referrer'; image.onerror = () => image.remove(); image.src = item.video.picture; b.append(image); }
+    b.append(el('span', 'frame-name', item.video.title), el('span', 'frame-note', away ? t('deviceAway') : words), bar); b.setAttribute('aria-label', [item.video.title, words, ...(away ? [t('deviceAway')] : [])].join(', ')); return b;
   }
   /** One press takes one entry away; everything at once asks first. */
   function tidy(): void {

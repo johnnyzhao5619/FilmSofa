@@ -6,7 +6,7 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = { 8200: '/rootDesc.xml', 
 export const NAS_PORTS = Object.keys(DESCRIPTIONS).map(Number);
 export const NAS_ROOT = '0';
 export const NAS_XML_LIMIT = 8 * 1024 * 1024;
-export interface NasServer { base: string; control: string; name: string; }
+export interface NasServer { base: string; control: string; name: string; /** A media server's own number: it stays when the address changes. */ id?: string }
 export interface NasFolder { kind: 'folder'; id: string; title: string; }
 /** A picture file; photos have it, and videos when one lies beside them. */
 export interface Art { url: string; format: string }
@@ -55,7 +55,11 @@ export const isShare = (server: Pick<NasServer, 'base'>): boolean => server.base
 export const isUsb = (server: Pick<NasServer, 'base'>): boolean => server.base.startsWith('usb:');
 /** What was chosen to play, one set for each: photos (the photo frame), videos, films, what children may watch, and what is private. */
 export const RANGES_OF = ['photos', 'videos', 'films', 'kids', 'private'] as const;
-export type RangeKind = typeof RANGES_OF[number];
+/** A playlist the viewer made and named. */
+export type ListKind = `list-${number}`;
+export type RangeKind = typeof RANGES_OF[number] | ListKind;
+export const isList = (kind: string): kind is ListKind => /^list-\d{1,3}$/.test(kind);
+export const isRange = (kind: string): kind is RangeKind => isList(kind) || (RANGES_OF as readonly string[]).includes(kind);
 /** Where a folder is. A media server numbers its folders, and a number does not say what it lies in: `above` lists the folders over it. */
 export interface Where { device: NasServer; folder: string; above?: string[] }
 /** Is it this folder, or one somewhere in it? The same name is enough for the device: a drive comes back under another label, a computer under another address. */
@@ -110,7 +114,7 @@ export function parseNasDescription(xml: string, base: string): NasServer {
   const service = [...bounded(xml).matchAll(/<service>([\s\S]*?)<\/service>/g)].map(m => m[1]!).find(s => /service:ContentDirectory:/.test(tag(s, 'serviceType') ?? ''));
   const control = service && tag(service, 'controlURL');
   if (!control) throw new DomainError('unsupported');
-  return parseNasServer({ base, control: nasUrl(plain(control, 512), nasDescriptionUrl(base)), name: plain(tag(xml, 'friendlyName') ?? '', 80) || 'NAS' });
+  return parseNasServer({ base, control: nasUrl(plain(control, 512), nasDescriptionUrl(base)), name: plain(tag(xml, 'friendlyName') ?? '', 80) || 'NAS', id: plain(tag(xml, 'UDN') ?? '', 200) });
 }
 /** Also guards the copy kept on the TV. */
 export function parseNasServer(value: unknown): NasServer {
@@ -119,7 +123,7 @@ export function parseNasServer(value: unknown): NasServer {
   if (!v.base.startsWith('http:')) { const { kind, host, path } = own(v.base), base = `${kind}://${host}`; if (path.length > 1 || v.control !== base) throw new DomainError('invalid'); return { base, control: base, name: v.name }; }
   const base = nasUrl(v.base).replace(/\/$/, ''), control = nasUrl(v.control, base);
   if (new URL(base).origin !== base || new URL(control).origin !== base) throw new DomainError('invalid');
-  return { base, control, name: v.name };
+  return { base, control, name: v.name, ...(typeof v.id === 'string' && /^[\w:.-]{1,128}$/.test(v.id) ? { id: v.id } : {}) };
 }
 const escape = (value: string) => value.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const NAS_BROWSE_ACTION = '"urn:schemas-upnp-org:service:ContentDirectory:1#Browse"';

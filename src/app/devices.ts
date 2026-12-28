@@ -6,10 +6,10 @@ import { button, el } from '../ui/dom.ts';
 import { t } from '../ui/words.ts';
 import { kindOf, search, type App } from './library.ts';
 import type { ResourceOwner } from './resource-owner.ts';
-function field(id: string, label: string, next: string, value: string, type = 'text'): HTMLInputElement {
+export function field(id: string, label: string, next: string, value: string, type = 'text'): HTMLInputElement {
   const input = el('input'); input.type = type; input.value = value; input.placeholder = label; input.maxLength = 120; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('aria-label', label); input.dataset.focusId = id; input.dataset.returnFocusId = next; return input;
 }
-function form(title: string, note: string, ...rows: HTMLElement[]): { node: HTMLElement; status: HTMLElement } {
+export function form(title: string, note: string, ...rows: HTMLElement[]): { node: HTMLElement; status: HTMLElement } {
   const node = el('section', 'form'), status = el('p', '', note); status.setAttribute('role', 'status'); node.append(el('h2', '', title), status, ...rows); return { node, status };
 }
 /** The name and password of a shared folder, asked only after the device refused a visitor. */

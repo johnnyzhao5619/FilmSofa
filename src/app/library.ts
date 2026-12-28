@@ -1,10 +1,11 @@
-import { coded } from '../contracts/index.ts';
+import { coded, DomainError } from '../contracts/index.ts';
 import { hostOf, isShare, isUsb, nasKey, NAS_ROOT, sortNasEntries, type NasEntry, type NasPhoto, type NasServer, type NasVideo, type Where } from '../contracts/nas.ts';
 import { randomBelow } from '../media/shuffle.ts';
 import { findNas, listNas } from '../platform/nas-client.ts';
 import { nasShare } from '../platform/nas-share.ts';
 import type { Book, FramePlace, NasRecent, NasStore } from '../platform/nas-store.ts';
 import type { Pin } from '../platform/pin.ts';
+import type { Presence } from '../platform/presence.ts';
 import { ownAddress } from '../platform/samsung.ts';
 import { usb } from '../platform/usb.ts';
 import { clockTime } from '../ui/dom.ts';
@@ -14,7 +15,7 @@ import { openNasPlayer, type NasRun } from './nas-player.ts';
 import type { ResourceOwner } from './resource-owner.ts';
 import type { TvShell } from './tv-shell.ts';
 /** What the pages share while the app runs. */
-export interface App { shell: TvShell; store: NasStore; pin: Pin; /** Which folder of a media server lies in which. */ readonly above: Map<string, string>; playable: boolean; searched: boolean; /** Plugged in when last looked. */ drives?: NasServer[]; readonly listings: Map<string, Listing>; say(text: string): void }
+export interface App { shell: TvShell; store: NasStore; pin: Pin; presence: Presence; /** Which folder of a media server lies in which. */ readonly above: Map<string, string>; playable: boolean; searched: boolean; /** Plugged in when last looked. */ drives?: NasServer[]; readonly listings: Map<string, Listing>; say(text: string): void }
 export interface Listing { folder: string; entries: NasEntry[] }
 const KEEP_LISTINGS = 40, VIDEOS = /^(视频|影片|影像|videos?|vidéos?|movies?|films?|ビデオ|動画|비디오|동영상)$/i, PHOTOS = /^(图片|照片|相片|圖片|pictures?|photos?|images?|写真|画像|사진|이미지)$/i, FILMS = /^(电影|電影|movies?|films?|映画|영화)$/i, BY_FOLDER = /^(文件夹|資料夾|folders?|by folder|browse folders|dossiers?|フォルダー?|폴더)$/i;
 const key = (device: NasServer, folder: string) => `${device.base}|${folder}`;
@@ -29,6 +30,11 @@ export function trouble(error: unknown, device: NasServer): string {
 /** The name on the card. Several drives are told apart by a number. */
 export function deviceName(device: NasServer, drives: readonly NasServer[] = []): string {
   if (!isUsb(device)) return device.name; const at = drives.findIndex(d => d.base === device.base); return drives.length > 1 && at >= 0 ? t('usbNumber', at + 1) : t('usb');
+}
+/** Reads one folder. A device that does not answer is told within seconds; `pressed`: the viewer asks for it now, so one that was gone is asked anew. */
+export async function readFolder(app: App, device: NasServer, folder: string, signal: AbortSignal, pressed = false): Promise<NasEntry[]> { return reading(app, device, pressed, () => listNas(device, folder, signal)); }
+async function reading<T>(app: App, device: NasServer, pressed: boolean, read: () => Promise<T>): Promise<T> {
+  if (!await app.presence.here(device, pressed && app.presence.away(device) ? 0 : undefined)) throw new DomainError('network'); const found = await read(); app.presence.heard(device); return found;
 }
 /** From a media server's first page to the real folders of one kind. */
 async function enter(device: NasServer, kind: RegExp, signal: AbortSignal, progress?: (read: number, total: number) => void): Promise<Listing> {
@@ -45,8 +51,7 @@ export async function photoFolder(device: NasServer, signal: AbortSignal): Promi
  * When only one of the two has private folders, only that one counts, or the other would show them. `lost`: the first device that could not be read. */
 async function everywhere(app: App, signal: AbortSignal, find: (device: NasServer) => Promise<FramePlace[]>): Promise<{ places: FramePlace[]; lost?: { device: NasServer; error: unknown } }> {
   const secret = app.store.range('private').places.map(p => p.device.base), ways = [...await usb().drives(), ...app.store.devices()].filter(d => secret.includes(d.base) || !secret.some(base => hostOf(base) === hostOf(d.base))); let lost: { device: NasServer; error: unknown } | undefined;
-  const ask = async (device: NasServer) => { if (signal.aborted) return []; try { return await find(device); } catch (error) { lost ??= { device, error }; return []; } };
-  // shortcut: a media server that is off costs its whole waiting time on each start; remember it as silent when that annoys somebody.
+  const ask = async (device: NasServer) => { if (signal.aborted) return []; try { if (!await app.presence.here(device)) throw new DomainError('network'); return await find(device); } catch (error) { lost ??= { device, error }; return []; } };
   const places = (await Promise.all(ways.filter(d => !isShare(d)).map(ask))).flat(), hosts = places.map(p => hostOf(p.device.base));
   for (const device of ways) if (isShare(device) && !hosts.includes(hostOf(device.base))) places.push(...await ask(device)); return { places, ...(lost ? { lost } : {}) };
 }
@@ -63,7 +68,7 @@ export const filmFolders = (app: App, signal: AbortSignal) => everywhere(app, si
 });
 /** One folder. A media server opens on lists by music, date and title: its first page goes straight to the video folders. */
 export async function list(app: App, device: NasServer, folder: string, signal: AbortSignal, progress?: (read: number, total: number) => void): Promise<Listing> {
-  const listing = !folder && device.base.startsWith('http:') ? await enter(device, VIDEOS, signal, progress) : { folder, entries: await listNas(device, folder, signal, progress) }; app.listings.delete(key(device, folder)); app.listings.set(key(device, folder), listing); if (device.base.startsWith('http:')) for (const entry of listing.entries) if (entry.kind === 'folder') app.above.set(key(device, entry.id), listing.folder); if (app.listings.size > KEEP_LISTINGS) app.listings.delete(app.listings.keys().next().value!); return listing;
+  const listing = await reading(app, device, true, async () => !folder && device.base.startsWith('http:') ? enter(device, VIDEOS, signal, progress) : { folder, entries: await listNas(device, folder, signal, progress) }); app.listings.delete(key(device, folder)); app.listings.set(key(device, folder), listing); if (device.base.startsWith('http:')) for (const entry of listing.entries) if (entry.kind === 'folder') app.above.set(key(device, entry.id), listing.folder); if (app.listings.size > KEEP_LISTINGS) app.listings.delete(app.listings.keys().next().value!); return listing;
 }
 export const known = (app: App, device: NasServer, folder: string): Listing | undefined => app.listings.get(key(device, folder));
 /** Asks every address of the TV's own network once. Media servers and shared folders are two ways into the same device. */
@@ -77,7 +82,7 @@ export const filmsOf = (entries: readonly NasEntry[]): NasVideo[] => entries.fil
 export const photosOf = (entries: readonly NasEntry[]): NasPhoto[] => entries.filter((e): e is NasPhoto => e.kind === 'photo');
 export const sorted = (app: App, entries: readonly NasEntry[]): NasEntry[] => sortNasEntries([...entries], app.store.view().order === 'date');
 export function play(app: App, video: NasVideo, run: NasRun, closed: () => void, from?: number): void {
-  if (!app.playable) { app.say(t('noPlayer')); return; } openNasPlayer(app.shell, video, run, { from, store: app.store, closed });
+  if (!app.playable) { app.say(t('noPlayer')); return; } openNasPlayer(app.shell, video, run, { from, store: app.store, closed, here: url => { const device = app.store.devices().find(d => d.base.split(':')[0] === url.split(':')[0] && hostOf(d.base) === hostOf(url)); return device ? app.presence.here(device, 0) : Promise.resolve(true); } });
 }
 function folderRun(where: Where, films: readonly NasVideo[], first: NasVideo): NasRun {
   let at = films.indexOf(first);
@@ -94,7 +99,7 @@ export function playVideo(app: App, device: NasServer, folder: string, films: re
 export async function playRecent(app: App, item: NasRecent, signal: AbortSignal, closed: () => void, book?: Book): Promise<boolean> {
   const drives = isUsb(item.device) ? await usb().drives() : [], places = isUsb(item.device) ? drives.sort((a, b) => Number(b.base === item.device.base) - Number(a.base === item.device.base)) : [item.device]; let failure: unknown, read = false;
   for (const device of places) try {
-    const where: Where = { ...item, device }, films = filmsOf(sorted(app, await listNas(device, item.folder, signal))).filter(film => !app.store.kids || app.store.forKids(where, film)), video = films.find(film => nasKey(film) === nasKey(item.video)); if (signal.aborted) return true; read = true;
+    const where: Where = { ...item, device }, films = filmsOf(sorted(app, await readFolder(app, device, item.folder, signal, true))).filter(film => !app.store.kids || app.store.forKids(where, film)), video = films.find(film => nasKey(film) === nasKey(item.video)); if (signal.aborted) return true; read = true;
     if (video) { play(app, video, folderRun(where, films, video), closed, app.store.progress(video).at); return true; }
   } catch (error) { failure = error; }
   if (!read && (failure || !places.length)) throw failure ?? new Error('no drive');
@@ -104,7 +109,7 @@ export async function playRecent(app: App, item: NasRecent, signal: AbortSignal,
 export async function playRandom(app: App, owner: ResourceOwner, device: NasServer, listing: Listing, signal: AbortSignal, closed: () => void): Promise<boolean> {
   const secret = app.store.range('private').places, inPrivate = app.store.hidden(whereIs(app, device, listing.folder), secret), films = (entries: readonly NasEntry[]) => entries.filter(e => e.kind === 'video' || e.kind === 'folder' && (inPrivate || !app.store.hidden({ device, folder: e.id }, secret))), read = new Map<string, Promise<NasEntry[]>>([[listing.folder, Promise.resolve(films(listing.entries))]]), played = new Set<string>(), history: NasVideo[] = []; let at = -1;
   // The player outlives the button that started it; its reads end with the page.
-  const open = (folder: string) => { let value = read.get(folder); if (!value) { value = listNas(device, folder, owner.signal).then(films).catch((error: unknown) => { if (coded(error) === 'permission') return []; throw error; }); value.catch(() => read.delete(folder)); read.set(folder, value); } return value; };
+  const open = (folder: string) => { let value = read.get(folder); if (!value) { value = readFolder(app, device, folder, owner.signal).then(films).catch((error: unknown) => { if (coded(error) === 'permission') return []; throw error; }); value.catch(() => read.delete(folder)); read.set(folder, value); } return value; };
   const step = async (direction: 1 | -1): Promise<NasVideo | undefined> => {
     if (direction < 0) return at > 0 ? history[--at] : undefined; if (at + 1 < history.length) return history[++at];
     const next = await randomBelow(listing.folder, open, played) as NasVideo | undefined; if (next) { played.add(next.id); history.push(next); at = history.length - 1; } return next;

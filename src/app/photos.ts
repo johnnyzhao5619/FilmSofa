@@ -1,7 +1,7 @@
 import { DomainError, coded } from '../contracts/index.ts';
 import { isUsb, type NasPhoto, type NasServer, type NasVideo, type RangeKind, type Where } from '../contracts/nas.ts';
 import { PhotoWalk, type Shown } from '../media/photo-walk.ts';
-import { listNas, photoBytes } from '../platform/nas-client.ts';
+import { photoBytes } from '../platform/nas-client.ts';
 import { FRAME_SECONDS, type Frame, type FramePlace } from '../platform/nas-store.ts';
 import { keepAwake } from '../platform/samsung.ts';
 import { usb } from '../platform/usb.ts';
@@ -9,7 +9,7 @@ import { button, el } from '../ui/dom.ts';
 import { formats, screenPhoto } from '../ui/photo-canvas.ts';
 import { dated, t, type Word } from '../ui/words.ts';
 import { choose } from './dialogs.ts';
-import { trouble, type App } from './library.ts';
+import { readFolder, trouble, type App } from './library.ts';
 import { onScreen, openNasPlayer } from './nas-player.ts';
 const BAR_MS = 5000, RETRY_MS = 30000, SLOW_MS = 700, BLACK_MS = 8000, MAX_LOST = 3, MAX_BAD = 200, SWAP_AFTER = 5;
 /** What follows what. A folder goes round; a show only has what it already showed before it. */
@@ -24,7 +24,7 @@ export function folderPhotos(device: NasServer, album: string, photos: readonly 
  * unless the show was started inside one. */
 export function framePhotos(app: App, places: readonly FramePlace[], { order, kinds }: Pick<Frame, 'order' | 'kinds'> = app.store.frame(), skip?: (video: NasVideo) => boolean): PhotoRun {
   const { store } = app, secret = store.range('private').places, inPrivate = store.open && places.every(p => store.hidden(p, secret)), closed = (where: Where) => !inPrivate && store.hidden(where, secret), only = inTurn(), one = inTurn(), items: Shown[] = [], closing = new AbortController(); let walk: PhotoWalk | undefined;
-  const list = (device: NasServer, folder: string) => only(() => listNas(device, folder, closing.signal));
+  const list = (device: NasServer, folder: string) => only(() => readFolder(app, device, folder, closing.signal));
   /** A drive may come back under another name: the one that has the folder is meant. */
   async function present(place: FramePlace): Promise<FramePlace> {
     if (!isUsb(place.device)) return place; const drives = (await usb().drives()).sort((a, b) => Number(b.base === place.device.base) - Number(a.base === place.device.base));

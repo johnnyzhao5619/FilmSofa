@@ -13,6 +13,7 @@ import { KID_COLUMNS } from './kids.ts';
 import { filmsOf, known, list, photoFolder, photosOf, playRandom, playVideo, sorted, trouble, whereIs, type App, type Listing } from './library.ts';
 import { ICONS } from './player-presentation.ts';
 import { folderPhotos, framePhotos, openPhotos } from './photos.ts';
+import { toList } from './lists.ts';
 import { newPin } from './pin.ts';
 import { thumbs } from './thumbs.ts';
 import type { ResourceOwner } from './resource-owner.ts';
@@ -76,7 +77,7 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
     order.textContent = t(app.store.view().order === 'date' ? 'byDate' : 'byName'); const dates = films.length > 1 ? films : pictured;
     const own = () => !!folder && store.chosen('private', place());
     /** What is needed now and then waits behind one button, so that playing is always first. */
-    extras = () => [...(!hidden && (pictured.length || inner && !library) ? [[t(inFrame() ? 'frameHas' : 'frameAdd'), frame] as const] : []), ...(folder && (own() || !hidden) ? [[t(own() ? 'privateTake' : 'privateAdd'), secret] as const] : []), [t('refresh'), () => { void load(); }], ...(!folder && isShare(device) ? [[t('otherUser'), otherUser] as const] : [])];
+    extras = () => [...(!hidden && (pictured.length || inner && !library) ? [[t(inFrame() ? 'frameHas' : 'frameAdd'), frame] as const] : []), ...(!hidden && (films.length || inner) ? [[t('listAdd'), () => toList(app, place())] as const] : []), ...(folder && (own() || !hidden) ? [[t(own() ? 'privateTake' : 'privateAdd'), secret] as const] : []), [t('refresh'), () => { void load(); }], ...(!folder && isShare(device) ? [[t('otherUser'), otherUser] as const] : [])];
     if (kids) tools.replaceChildren(homeward, ...(films.length || inner ? [random] : [])); else tools.replaceChildren(...(films.length || inner ? [random] : []), ...(pictured.length || inner && !library ? [slides] : []), ...(library ? [pictures] : []), ...(dates.length > 1 && dates.some(file => file.date) ? [order] : []), more);
     draw(Math.max(CHUNK, number(focusId) + PHOTO_COLUMNS * 4)); const wanted = focusId ? node.querySelector<HTMLElement>(`[data-focus-id="${focusId}"]`) : null; node.dataset.initialFocusId = (wanted ?? folders.querySelector('button') ?? videos.querySelector('button') ?? photos.querySelector('button') ?? (kids ? homeward : more)).dataset.focusId!;
     if (node.isConnected) land(node.querySelector<HTMLElement>(`[data-focus-id="${node.dataset.initialFocusId}"]`));

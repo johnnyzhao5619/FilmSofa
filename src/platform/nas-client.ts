@@ -1,11 +1,11 @@
 import { DomainError } from '../contracts/index.ts';
-import { isShare, isUsb, lanHosts, nasBases, nasBrowseBody, nasDescriptionUrl, nasUrl, parseNasDescription, parseNasListing, sortNasEntries, NAS_BROWSE_ACTION, NAS_XML_LIMIT, type NasEntry, type NasServer, type NasVideo } from '../contracts/nas.ts';
+import { hostOf, isShare, isUsb, lanHosts, nasBases, nasBrowseBody, nasDescriptionUrl, nasUrl, parseNasDescription, parseNasListing, sortNasEntries, NAS_BROWSE_ACTION, NAS_XML_LIMIT, type NasEntry, type NasServer, type NasVideo } from '../contracts/nas.ts';
 import { nasShare } from './nas-share.ts';
 import { usb } from './usb.ts';
 import { subtitleFile, type SubtitleFile } from '../media/subtitle-file.ts';
 import { MatroskaSubtitles } from '../media/matroska-subtitles.ts';
 import { matroskaTracks, type MatroskaTrack } from '../media/matroska-tracks.ts';
-const PROBE_MS = 1500, READ_MS = 20000, PARALLEL = 64, PAGE = 500, MAX_ENTRIES = 2000, HEAD = 262144, WORDS_LIMIT = 4194304;
+const PROBE_MS = 1500, ASK_MS = 3000, READ_MS = 20000, PARALLEL = 64, PAGE = 500, MAX_ENTRIES = 2000, HEAD = 262144, WORDS_LIMIT = 4194304;
 /** One bounded read from the viewer's own network: no cookies, no redirects, no referrer. */
 async function read(address: string, signal: AbortSignal, budgetMs: number, init: RequestInit = {}): Promise<string> { return new TextDecoder().decode(await readBytes(address, signal, budgetMs, NAS_XML_LIMIT, false, init)); }
 /** `head`: the limit is where reading stops, not an error; a server that ignores Range is cut off there too. */
@@ -62,6 +62,16 @@ export async function photoBytes(url: string, signal: AbortSignal, head = false)
   } finally { file.close(); }
 }
 async function describe(base: string, signal: AbortSignal, budgetMs: number): Promise<NasServer> { return parseNasDescription(await read(nasDescriptionUrl(base), signal, budgetMs), base); }
+/** Is the device there? Asked twice, since a TV without a cable loses one question now and then. A media server answers with what it says about itself;
+ * another machine that got its address is not it. */
+export async function askNas(server: NasServer): Promise<NasServer | undefined> {
+  if (isUsb(server)) return server;
+  for (let i = 0; i < 2; i++) {
+    if (isShare(server)) { if (await nasShare().answers(hostOf(server.base))) return server; continue; }
+    try { const found = await describe(server.base, new AbortController().signal, ASK_MS); return server.id && server.id !== found.id && server.name !== found.name ? undefined : found; } catch { /* once more */ }
+  }
+  return undefined;
+}
 /** The first service that answers at a typed address; the ports are asked in preference order. */
 export async function connectNas(typed: string, signal: AbortSignal): Promise<NasServer> {
   const answers = await Promise.allSettled(nasBases(typed).map(base => describe(base, signal, READ_MS / 2)));

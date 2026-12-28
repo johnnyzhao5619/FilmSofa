@@ -1,9 +1,12 @@
 import '../ui/old-tv.ts';
 import type { PageRoute } from '../contracts/navigation.ts';
+import { askNas } from '../platform/nas-client.ts';
 import { nasStore } from '../platform/nas-store.ts';
 import { pinLock } from '../platform/pin.ts';
+import { Presence } from '../platform/presence.ts';
 import { exitApplication, isBack, mediaCommand, playerAvailable, registerMediaKeys, watchNetwork } from '../platform/samsung.ts';
 import { t, useLanguage } from '../ui/words.ts';
+import { cardsPage } from './cards.ts';
 import { addPage } from './devices.ts';
 import { choose } from './dialogs.ts';
 import { kidsPage } from './kids.ts';
@@ -31,11 +34,11 @@ const factory = (route: PageRoute, owner: ResourceOwner): HTMLElement => {
   if (route.page !== 'private' && !((route.page === 'pick' || route.page === 'frame') && route.kind === 'private') && !(where && store.hidden(where))) { store.open = false; return page(route, owner); }
   return store.open ? page(route, owner) : pinPage(app, route);
 };
-const page = (route: PageRoute, owner: ResourceOwner): HTMLElement => route.page === 'files' ? filesPage(owner, app, route) : route.page === 'pick' ? pickPage(owner, app, route) : route.page === 'private' ? privatePage(owner, app) : route.page === 'add' ? addPage(owner, app) : route.page === 'frame' ? framePage(owner, app, route.kind) : route.page === 'settings' ? settingsPage(owner, app, language) : homePage(owner, app);
+const page = (route: PageRoute, owner: ResourceOwner): HTMLElement => route.page === 'files' ? filesPage(owner, app, route) : route.page === 'pick' ? pickPage(owner, app, route) : route.page === 'private' ? privatePage(owner, app) : route.page === 'add' ? addPage(owner, app) : route.page === 'cards' ? cardsPage(owner, app) : route.page === 'frame' ? framePage(owner, app, route.kind) : route.page === 'settings' ? settingsPage(owner, app, language) : homePage(owner, app);
 /** Samsung asks for this question; the app ends only on a yes. */
 function askExit(): void { if (shell.restartRequired) { exitApplication(); return; } if (store.kids) { shell.openModal('exit', () => leaveQuestion(() => { void shell.back(); }, exitApplication)); return; } choose(shell, 'exit', t('exitAsk'), '', [[t('exitYes'), exitApplication], [t('exitNo'), () => {}]]); }
 const shell: TvShell = new TvShell(document, part('pages'), part('overlays'), factory, isBack, askExit, 6000, undefined, mediaCommand);
-const app: App = { shell, store, pin: pinLock(), above: new Map(), playable: playerAvailable(), searched: false, listings: new Map(), say(text) { feedback.textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { feedback.textContent = ''; }, 6000); } };
+const app: App = { shell, store, pin: pinLock(), presence: new Presence(async device => { const found = await askNas(device); if (found) store.learn(found); return !!found; }), above: new Map(), playable: playerAvailable(), searched: false, listings: new Map(), say(text) { feedback.textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { feedback.textContent = ''; }, 6000); } };
 registerMediaKeys(); watchNetwork(now => { if (now === connected) return; connected = now; drawNotice(); });
 // Something else in front: a video stops for it and goes on afterwards; any other page is drawn anew. What is private closes and asks for the PIN again.
 document.addEventListener('visibilitychange', () => { const { player } = onScreen; if (document.hidden) { const secret = store.open; store.open = false; if (player && !secret) player.leave(); else void shell.suspend(); } else { player?.back(); void shell.resume(async () => {}); } });
