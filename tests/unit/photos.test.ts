@@ -49,6 +49,12 @@ test('by name goes folder after folder and round again; random folders keep thei
   const seen = new Set<string>(); for (let i = 0; i < 60; i++) { const all = (await take(walk({ order: 'albums' }), 6)).join(''); assert.match(all, /123/); assert.match(all, /45/); seen.add(all); } assert.ok(seen.size > 2);
   assert.deepEqual((await take(walk({ wanted: e => e.kind === 'video' || e.format === 'HEIC' }), 2)).sort(), ['7', '8']);
 });
+test('a video is opened in peace: the walk reads on only when it plays, or when the next one is asked for', async () => {
+  const folder = (n: number) => ({ kind: 'folder' as const, id: `f${n}`, title: `f${n}` }), film = (n: number) => ({ kind: 'video' as const, id: `v${n}`, title: `v${n}`, url: `usb://d/v${n}`, durationMs: 0, resolution: '', format: 'MP4', picture: '', date: '' });
+  let reads = 0; const all = new PhotoWalk([{ device: drive, folder: '', title: '' }], async (_, id) => { reads++; return id ? [film(Number(id.slice(1)))] : Array.from({ length: 9 }, (_, n) => folder(n)); }, { order: 'shuffle', wanted: () => true, waits: true }), calm = () => new Promise(done => setTimeout(done, 5));
+  const seen = [(await all.next())!.entry.id]; await calm(); assert.equal(reads, 2); seen.push((await all.next())!.entry.id); await calm(); assert.equal(reads, 3, 'only as far as the next one'); all.go(); await calm(); assert.equal(reads, 10);
+  while (seen.length < 9) seen.push((await all.next())!.entry.id); assert.equal(new Set(seen).size, 9);
+});
 test('an unreadable folder does not stop the others; with nothing at all it says why, and looks again when asked', async () => {
   for (const order of ['shuffle', 'name'] as const) {
     assert.deepEqual((await take(walk({ order }, { B: TREE.B! }), 1)), ['6']); const tree: Tree = {}, lost = walk({ order }, tree); assert.equal(await lost.next(), undefined); assert.match(String(lost.failure), /gone/); tree.A = ['1.jpg']; assert.deepEqual(await take(lost, 3), ['1', '1', '1']);

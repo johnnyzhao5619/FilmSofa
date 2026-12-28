@@ -18,12 +18,12 @@ export const nameOf = ({ store }: App, kind: RangeKind): string => isList(kind) 
 /** The chosen videos one after the other. At random none comes twice before all were played. In order those already watched are left out and a half-watched
  * one goes on; when all were watched it begins again. False: there is nothing to play. */
 export async function playRange(app: App, kind: RangeKind, signal: AbortSignal, closed: () => void, places = app.store.range(kind).places): Promise<boolean> {
-  const { order } = app.store.range(kind), choice = { order, kinds: 'videos' } as const, named = order === 'name'; if (!app.playable) { app.say(t('noPlayer')); return true; }
+  const { order } = app.store.range(kind), choice = { order, kinds: 'videos', waits: true } as const, named = order === 'name'; if (!app.playable) { app.say(t('noPlayer')); return true; }
   for (const fresh of named ? [true, false] : [false]) {
     const run = framePhotos(app, places, choice, fresh ? video => app.store.progress(video).done : undefined); let at = -1, now: Shown | undefined, first: NasVideo | undefined;
     const step = async (direction: 1 | -1): Promise<NasVideo | undefined> => { const next = await run.item(at + direction); if (!next) return undefined; at += direction; now = next; return next.entry as NasVideo; };
     try { first = await step(1); } catch (error) { run.end!(); throw error; } if (signal.aborted) { run.end!(); return true; }
-    if (first) { play(app, first, { label: nameOf(app, kind), resume: named || kind === 'films' || isList(kind), where: () => now!.where!, step }, () => { run.end!(); closed(); }); return true; } run.end!();
+    if (first) { play(app, first, { label: nameOf(app, kind), resume: named || kind === 'films' || isList(kind), where: () => now!.where!, step, started: () => run.go!() }, () => { run.end!(); closed(); }); return true; } run.end!();
   }
   return false;
 }

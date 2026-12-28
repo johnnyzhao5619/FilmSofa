@@ -49,7 +49,7 @@ FilmSofa contains no films or channels. It only reads your files, collects no da
 4. After a minute press Back twice. The list is back on the same video and shows where you stopped. On the first page it is now under "Continue watching".
 5. Copy a folder with some photos (JPEG) to the drive too. Open it: small pictures appear. OK shows one, Left and Right change it, OK starts and stops the slideshow.
 6. Go back to the first page and press OK on "Photo frame". The photos play one after the other.
-7. Press OK on "Kids mode", tick a folder, press "Start kids mode" and choose a PIN. From then on one press goes in. Going in never asks for the PIN; "For parents" does, and ends it.
+7. Press OK on "Kids mode", tick a folder, press "Start kids mode" and choose a PIN. From then on one press goes in. Going in never asks for the PIN; "For parents" does. Behind it: a time limit for this once or for every time, what may be watched, and "Leave kids mode".
 8. Pull out the drive. It disappears from the first page.
 
 With a computer: share a folder, connect the computer to the same network as the TV, and choose "Add device". FilmSofa asks for the user name and password only if the computer wants them.
@@ -67,7 +67,7 @@ With a computer: share a folder, connect the computer to the same network as the
 | Player settings | Speed, picture shape, subtitle size and timing, play next, from the beginning, playlist | Changes the setting; Left and Right move the subtitles in time | Back to the player |
 | Add device | Devices found; search again; "Device not listed?" to type an address | Adds and opens the device | First page |
 | Sign in | User name, password, remember | Connects | Closes the keyboard, then the page |
-| Kids mode | Half-watched videos, a card for each ticked folder or video, the sofa that picks one, For parents | Opens the folder, or plays; For parents asks for the PIN | Asks with two pictures whether to leave the app |
+| Kids mode | Half-watched videos, a card for each ticked folder or video, the sofa that picks one, a clock when there is a time limit, For parents | Opens the folder, or plays; For parents asks for the PIN | Asks with two pictures whether to leave the app |
 | Settings | Language, half-watched videos, clear watch history, manage devices, about | Opens the choice | First page |
 
 Remote keys: arrows, OK, Back, Play/Pause, Play, Pause, Stop, Rewind and Fast forward.

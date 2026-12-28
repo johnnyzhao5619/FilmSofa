@@ -10,6 +10,7 @@ import { signIn } from './devices.ts';
 import { choose } from './dialogs.ts';
 import { kidCovers } from './kid-covers.ts';
 import { KID_COLUMNS } from './kids.ts';
+import { clockButton } from './kids-time.ts';
 import { filmsOf, known, list, photoFolder, photosOf, playRandom, playVideo, sorted, trouble, whereIs, type App, type Listing } from './library.ts';
 import { ICONS } from './player-presentation.ts';
 import { folderPhotos, framePhotos, openPhotos } from './photos.ts';
@@ -38,7 +39,7 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
   const otherUser = () => signIn(app, device, () => { void load(); }), other = act('files-user', t('otherUser'), otherUser);
   let extras: (() => readonly (readonly [string, () => void])[]) = () => []; const more = act('files-more', t('more'), () => choose(app.shell, 'files-more', t('more'), '', extras()));
   const covers = kidCovers(app, owner, small), homeward = act('kids-back', '', () => { void app.shell.back(); }); homeward.className = 'kids-round'; homeward.setAttribute('aria-label', t('back')); homeward.append(symbol(BACK));
-  if (kids) { node.classList.add('kids'); watching(node); }
+  const time = kids ? clockButton(app) : []; if (kids) { node.classList.add('kids'); watching(node); }
   /** Children get a picture of it, everybody else the words. */
   const say = (mood: 'busy' | 'sorry' | '', words = '') => { if (kids) tell(status, mood, words); else status.textContent = words; };
   const lines = (box: HTMLElement, wide: number) => { const cards = [...box.querySelectorAll<HTMLElement>('button')]; return Array.from({ length: Math.ceil(cards.length / wide) }, (_, i) => cards.slice(i * wide, (i + 1) * wide)); };
@@ -78,12 +79,12 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
     const own = () => !!folder && store.chosen('private', place());
     /** What is needed now and then waits behind one button, so that playing is always first. */
     extras = () => [...(!hidden && (pictured.length || inner && !library) ? [[t(inFrame() ? 'frameHas' : 'frameAdd'), frame] as const] : []), ...(!hidden && (films.length || inner) ? [[t('listAdd'), () => toList(app, place())] as const] : []), ...(folder && (own() || !hidden) ? [[t(own() ? 'privateTake' : 'privateAdd'), secret] as const] : []), [t('refresh'), () => { void load(); }], ...(!folder && isShare(device) ? [[t('otherUser'), otherUser] as const] : [])];
-    if (kids) tools.replaceChildren(homeward, ...(films.length || inner ? [random] : [])); else tools.replaceChildren(...(films.length || inner ? [random] : []), ...(pictured.length || inner && !library ? [slides] : []), ...(library ? [pictures] : []), ...(dates.length > 1 && dates.some(file => file.date) ? [order] : []), more);
+    if (kids) tools.replaceChildren(homeward, ...(films.length || inner ? [random] : []), ...time); else tools.replaceChildren(...(films.length || inner ? [random] : []), ...(pictured.length || inner && !library ? [slides] : []), ...(library ? [pictures] : []), ...(dates.length > 1 && dates.some(file => file.date) ? [order] : []), more);
     draw(Math.max(CHUNK, number(focusId) + PHOTO_COLUMNS * 4)); const wanted = focusId ? node.querySelector<HTMLElement>(`[data-focus-id="${focusId}"]`) : null; node.dataset.initialFocusId = (wanted ?? folders.querySelector('button') ?? videos.querySelector('button') ?? photos.querySelector('button') ?? (kids ? homeward : more)).dataset.focusId!;
     if (node.isConnected) land(node.querySelector<HTMLElement>(`[data-focus-id="${node.dataset.initialFocusId}"]`));
   }
   function failed(error: unknown): void {
-    say('sorry', kids ? t('kidsHelp', trouble(error, device)) : trouble(error, device)); const again = act('files-again', t('retry'), () => { void load(); }), login = !kids && isShare(device) && coded(error) === 'login'; if (kids) { again.className = 'kids-round'; again.textContent = ''; again.setAttribute('aria-label', t('retry')); again.append(symbol(ICONS.restart)); } tools.replaceChildren(...(kids ? [homeward] : []), again, ...(!kids && isShare(device) && (login || coded(error) === 'permission') ? [other] : [])); folders.replaceChildren(); videos.replaceChildren(); photos.replaceChildren(); layout(); land(again);
+    say('sorry', kids ? t('kidsHelp', trouble(error, device)) : trouble(error, device)); const again = act('files-again', t('retry'), () => { void load(); }), login = !kids && isShare(device) && coded(error) === 'login'; if (kids) { again.className = 'kids-round'; again.textContent = ''; again.setAttribute('aria-label', t('retry')); again.append(symbol(ICONS.restart)); } tools.replaceChildren(...(kids ? [homeward] : []), again, ...time, ...(!kids && isShare(device) && (login || coded(error) === 'permission') ? [other] : [])); folders.replaceChildren(); videos.replaceChildren(); photos.replaceChildren(); layout(); land(again);
     if (login && !document.querySelector('#overlays>section')) signIn(app, device, () => { void load(); }, !!nasShare().logins.read(hostOf(device.base)));
   }
   async function load(focusId?: string): Promise<void> {

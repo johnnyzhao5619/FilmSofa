@@ -32,6 +32,8 @@ export interface NasRun {
   readonly resume: boolean;
   /** The folder of the current file, for the record. */
   where?(): Where;
+  /** The current file really plays now. */
+  started?(): void;
   step(direction: 1 | -1): Promise<NasVideo | undefined>;
   /** The whole folder, for the playlist; random picks have none. */
   readonly list?: { readonly folder: string; readonly videos: readonly NasVideo[]; at(): number; choose(index: number): NasVideo };
@@ -124,7 +126,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
         else { usbDirect = true; /* the app's own way failed too: the file was at fault, not the TV */ failed = true; terminal = failureText(failure); if (automatic && ++skips < MAX_SKIPS) { terminal = t('failNext', terminal); skipping = true; skipTimer = setTimeout(() => { void go(1, true); }, SKIP_MS); } }
         update(); if (failed && !skipping) layer.reveal('nas-retry');
       }, 13000, seen => {
-        if (seen.timeMs > 0) { reached = seen.timeMs; begun ||= seen.reason === 'tick'; if (lost && seen.reason === 'tick' && seen.timeMs > lost.at + 5000) lost = undefined; } if (seen.durationMs) known = seen.durationMs; if (seen.timeMs > 5000) skips = 0;
+        if (seen.timeMs > 0) { reached = seen.timeMs; if (!begun && seen.reason === 'tick') { begun = true; run.started?.(); } if (lost && seen.reason === 'tick' && seen.timeMs > lost.at + 5000) lost = undefined; } if (seen.durationMs) known = seen.durationMs; if (seen.timeMs > 5000) skips = 0;
         if (run.resume && run.where && seen.durationMs && (seen.reason !== 'tick' || Math.abs(seen.timeMs - savedAt) >= 10000)) { savedAt = seen.timeMs; const { folder, device, above } = run.where(); store.observe(next, seen.timeMs, seen.durationMs, folder, device, above); }
       });
       session = current; busy = false; held = paused; current.start(at, paused, rateNow); update();

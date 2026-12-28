@@ -30,7 +30,7 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 const language = () => { document.documentElement.lang = useLanguage(store.view().language, navigator.language); if (!connected) drawNotice(); }; language();
 /** Every page comes through here, so nothing leads around the PIN: children get their own pages, and leaving the private ones locks them again. */
 const factory = (route: PageRoute, owner: ResourceOwner): HTMLElement => {
-  const where = route.page === 'files' ? whereIs(app, route.device, route.folder) : undefined; document.body.classList.toggle('for-kids', store.kids); if (store.kids) { store.open = false; if (store.kidsLeft() <= 0) return restPage(app); return route.page === 'files' && store.forKids(where!) ? filesPage(owner, app, route) : kidsPage(owner, app); }
+  const where = route.page === 'files' ? whereIs(app, route.device, route.folder) : undefined, tending = store.tending &&= (route.page === 'pick' || route.page === 'frame') && route.kind === 'kids', forKids = store.kids && !tending; document.body.classList.toggle('for-kids', forKids); if (forKids) { store.open = false; if (store.kidsLeft() <= 0) return restPage(app); return route.page === 'files' && store.forKids(where!) ? filesPage(owner, app, route) : kidsPage(owner, app); }
   if (route.page !== 'private' && !((route.page === 'pick' || route.page === 'frame') && route.kind === 'private') && !(where && store.hidden(where))) { store.open = false; return page(route, owner); }
   return store.open ? page(route, owner) : pinPage(app, route);
 };
@@ -41,5 +41,5 @@ const shell: TvShell = new TvShell(document, part('pages'), part('overlays'), fa
 const app: App = { shell, store, pin: pinLock(), presence: new Presence(async device => { const found = await askNas(device); if (found) store.learn(found); return !!found; }), above: new Map(), playable: playerAvailable(), searched: false, listings: new Map(), say(text) { feedback.textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { feedback.textContent = ''; }, 6000); } };
 registerMediaKeys(); watchNetwork(now => { if (now === connected) return; connected = now; drawNotice(); });
 // Something else in front: a video stops for it and goes on afterwards; any other page is drawn anew. What is private closes and asks for the PIN again.
-document.addEventListener('visibilitychange', () => { const { player } = onScreen; if (document.hidden) { const secret = store.open; store.open = false; if (player && !secret) player.leave(); else void shell.suspend(); } else { player?.back(); void shell.resume(async () => {}); } });
+document.addEventListener('visibilitychange', () => { const { player } = onScreen; if (document.hidden) { const secret = store.open; store.open = store.tending = false; if (player && !secret) player.leave(); else void shell.suspend(); } else { player?.back(); void shell.resume(async () => {}); } });
 countKidsTime(app); void shell.start();

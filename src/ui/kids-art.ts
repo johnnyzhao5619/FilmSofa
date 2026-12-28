@@ -33,17 +33,25 @@ export function watching(page: HTMLElement): void {
 /** A present: the sofa picks a surprise. */
 const gift = () => drawing('0 0 100 100', 'gift', ...shapes([['path', '#ff5d6c', 'M50 28C30 2 8 20 22 30L50 32Z'], ['path', '#ff5d6c', 'M50 28C70 2 92 20 78 30L50 32Z'], ['rect', '#2a72c8', 12, 46, 76, 48, 8], ['rect', '#3f8ce6', 6, 29, 88, 22, 7], ['rect', '#ff5d6c', 42, 29, 16, 65, 0]]));
 /** A grown-up with a child by the hand: go and get somebody. */
-const grownUp = () => drawing('0 0 100 100', 'grown-up', ...shapes([['circle', '#2a72c8', 36, 17, 14], ['rect', '#2a72c8', 19, 34, 34, 62, 15], ['circle', '#ff7f50', 76, 48, 11], ['rect', '#ff7f50', 63, 61, 26, 35, 12], ['path', '#2a72c8', 'M46 44 70 66 65 73 42 56Z']]));
+export const grownUp = (colour = '#2a72c8') => drawing('0 0 100 100', 'grown-up', ...shapes([['circle', colour, 36, 17, 14], ['rect', colour, 19, 34, 34, 62, 15], ['circle', '#ff7f50', 76, 48, 11], ['rect', '#ff7f50', 63, 61, 26, 35, 12], ['path', colour, 'M46 44 70 66 65 73 42 56Z']]));
 /** The sofa with a present: it picks a video. */
 export function pickButton(id: string, words: string, action: () => void): HTMLButtonElement {
   const b = button(id, '', action), bubble = el('span', 'kids-bubble'); b.className = 'kids-pick'; bubble.append(gift(), el('span', 'kids-help', words)); b.append(sofa(), bubble); return b;
 }
 /** What happens now, as a picture with the words below for grown-ups: a sofa that hops while something opens, or a sorry one that sends for help. */
 export function tell(status: HTMLElement, mood: 'busy' | 'sorry' | '', words = ''): void { status.className = `status ${mood}`; status.replaceChildren(...(mood ? [sofa(), ...(mood === 'sorry' ? [grownUp()] : []), el('span', '', words)] : [])); }
-/** The time that is left as a yellow disc that gets smaller, like the clocks for children who cannot read numbers. */
-export function sun(): { node: HTMLElement; draw(part: number): void } {
-  const node = el('div', 'kids-sun'), round = 2 * Math.PI * 25, disc = make('circle', { cx: '50', cy: '50', r: '25', fill: 'none', stroke: '#ffd84d', 'stroke-width': '50', transform: 'rotate(-90 50 50)' }); node.setAttribute('aria-hidden', 'true');
-  node.append(drawing('0 0 100 100', '', ...shapes([['circle', '#0b2347', 50, 50, 50]]), disc)); return { node, draw: part => disc.setAttribute('stroke-dasharray', `${(Math.max(0, Math.min(1, part)) * round).toFixed(1)} 999`) };
+const LEFT_R = 18.5, HOUR_MS = 3600000;
+/** A real clock. What is left of the time is coloured from the minute hand on, and the hand eats it up: small children watch the colour, bigger ones learn the hands. */
+export function clock(numbers = false): SVGSVGElement {
+  const at = (hour: number, r: number) => [50 + r * Math.sin(hour * Math.PI / 6), 50 - r * Math.cos(hour * Math.PI / 6)].map(n => n.toFixed(2)) as [string, string], hours = Array.from({ length: 12 }, (_, i) => i + 1);
+  const marks = hours.map(hour => { if (!numbers) { const [cx, cy] = at(hour, 42.5); return make('circle', { cx, cy, r: hour % 3 ? '1.4' : '2.8', fill: INK, stroke: 'none' }); } const [x, y] = at(hour, 42), text = make('text', { x, y, dy: '.35em', 'text-anchor': 'middle', fill: INK, stroke: 'none' }); text.textContent = String(hour); return text; });
+  const hand = (name: string, end: number, width: string, stroke: string) => make('path', { class: name, d: `M50 54V${end}`, stroke, 'stroke-width': width });
+  return drawing('0 0 100 100', 'kids-clock', ...shapes([['circle', INK, 50, 50, 50], ['circle', WHITE, 50, 50, 47.5]]), make('circle', { class: 'clock-left', cx: '50', cy: '50', r: String(LEFT_R), fill: 'none', stroke: '#ffc21f', 'stroke-width': String(2 * LEFT_R) }), ...marks, hand('clock-minute', 14, '3.2', INK), hand('clock-hour', 30, '5.5', '#2a72c8'), ...shapes([['circle', INK, 50, 50, 4]]));
+}
+/** shortcut: more than an hour looks like a whole one; a second ring when children need to tell 90 minutes from 60. */
+export function setClock(face: Element, now: Date, leftMs: number): void {
+  const minute = now.getMinutes() + now.getSeconds() / 60, turn = (name: string, degrees: number) => face.querySelector(name)!.setAttribute('transform', `rotate(${degrees.toFixed(1)} 50 50)`);
+  turn('.clock-minute', minute * 6); turn('.clock-hour', (now.getHours() % 12 + minute / 60) * 30); turn('.clock-left', minute * 6 - 90); face.querySelector('.clock-left')!.setAttribute('stroke-dasharray', `${(Math.max(0, Math.min(1, leftMs / HOUR_MS)) * 2 * Math.PI * LEFT_R).toFixed(1)} 999`);
 }
 /** "Leave the app?" for those who cannot read: the sofa keeps watching, or the light goes off. */
 export function leaveQuestion(stay: () => void, leave: () => void): HTMLElement {

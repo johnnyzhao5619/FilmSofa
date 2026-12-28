@@ -230,7 +230,7 @@ button:focus progress::-webkit-progress-value { background: var(--night); }
 .for-kids button:focus { color: var(--ink); }
 .for-kids .vod-picker button { background: var(--frame); }
 .for-kids .vod-picker button:focus { background: var(--lamp); }
-.kids { padding-top: 36px; background: radial-gradient(ellipse 1500px 300px at 50% 100%, #2769bd 99.6%, transparent) no-repeat; }
+.kids { position: relative; padding-top: 36px; background: radial-gradient(ellipse 1500px 300px at 50% 100%, #2769bd 99.6%, transparent) no-repeat; }
 .kids > h1 { display: inline-block; max-width: 1000px; margin-right: 40px; font-size: 64px; line-height: 150px; vertical-align: top; }
 .kids-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 34px; }
 .kids-pick, .kids-pick:focus { display: flex; align-items: center; min-height: 0; padding: 0; background: transparent; }
@@ -252,12 +252,21 @@ button:focus progress::-webkit-progress-value { background: var(--night); }
 @keyframes hop { 0%, 60%, 100% { transform: none; } 15% { transform: scale(1.06, .92); } 35% { transform: translateY(-38px) scale(.97, 1.04); } }
 @keyframes appear { to { opacity: 1; } }
 /* the time that is left: a sun that gets smaller */
-.kids-sun { position: fixed; z-index: 0; top: 44px; right: 420px; width: 92px; height: 92px; visibility: hidden; }
-.kids-sun.seen { visibility: visible; }
-.kids-sun svg { display: block; width: 100%; height: 100%; stroke: none; stroke-linecap: butt; }
-.playing-media .kids-sun { z-index: 2; right: 96px; }
+.kids-clock { display: block; width: 100%; height: 100%; }
+.clock-left { stroke-linecap: butt; }
+.kids-clock text { font-size: 8.5px; font-weight: 700; }
+.kids-corner { position: fixed; z-index: 2; top: 44px; right: 96px; width: 132px; height: 132px; visibility: hidden; }
+.kids-corner.seen { visibility: visible; }
+.for-kids .kids-clock-button { width: 156px; height: 156px; min-height: 0; margin: 0 36px 0 auto; padding: 8px; border-radius: 50%; background: transparent; }
+.for-kids .kids-clock-button:focus { background: var(--lamp); transform: scale(1.08); }
+.kids > .tools .kids-clock-button { position: absolute; top: 33px; right: 60px; }
+/* the big clock: until here */
+.kids-time { top: 0; left: 0; display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; background: #0b2347e6; }
+.kids-time button, .kids-time button:focus { background: transparent; color: var(--paper); text-align: center; }
+.kids-time .kids-clock { width: 780px; height: 780px; margin: 0 auto 40px; }
+.kids-until { font-size: 48px; font-weight: 700; }
 .kids-leave { display: flex; align-items: center; margin-top: 8px; font-size: 28px; background: transparent; color: var(--dusk); }
-.kids-leave svg { width: 32px; height: 32px; margin-right: 12px; }
+.kids-leave svg { width: 60px; height: 60px; margin-right: 14px; }
 .kids > .tools { display: inline-block; margin-bottom: 20px; vertical-align: top; }
 .kids > .tools .kids-pick { display: inline-flex; }
 .kids > .tools .sofa { width: 209px; height: 150px; }

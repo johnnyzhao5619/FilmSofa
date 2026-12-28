@@ -13,7 +13,7 @@ import { readFolder, trouble, type App } from './library.ts';
 import { onScreen, openNasPlayer } from './nas-player.ts';
 const BAR_MS = 5000, RETRY_MS = 30000, SLOW_MS = 700, BLACK_MS = 8000, MAX_LOST = 3, MAX_BAD = 200, SWAP_AFTER = 5;
 /** What follows what. A folder goes round; a show only has what it already showed before it. */
-export interface PhotoRun { readonly round: boolean; /** Named when nothing can be read. */ readonly device: NasServer | undefined; item(index: number): Promise<Shown | undefined>; label(index: number): string; /** Look for everything anew, after a device was gone. */ again?(index: number): void; end?(): void; /** Reads one after the other: the app holds one connection to one computer. */ readonly only: <T>(job: () => Promise<T>) => Promise<T> }
+export interface PhotoRun { readonly round: boolean; /** Named when nothing can be read. */ readonly device: NasServer | undefined; item(index: number): Promise<Shown | undefined>; label(index: number): string; /** Look for everything anew, after a device was gone. */ again?(index: number): void; end?(): void; /** See `waits`. */ go?(): void; /** Reads one after the other: the app holds one connection to one computer. */ readonly only: <T>(job: () => Promise<T>) => Promise<T> }
 function inTurn(): PhotoRun['only'] { let turn: Promise<unknown> = Promise.resolve(); return job => { const mine = turn.then(job); turn = mine.catch(() => {}); return mine; }; }
 /** One folder, in the order on the screen. */
 export function folderPhotos(device: NasServer, album: string, photos: readonly NasPhoto[]): PhotoRun {
@@ -22,7 +22,7 @@ export function folderPhotos(device: NasServer, album: string, photos: readonly 
 }
 /** The photo frame, a slideshow of one folder, or videos one after the other: the viewer's choices say what comes and in which order. Private folders are left out,
  * unless the show was started inside one. */
-export function framePhotos(app: App, places: readonly FramePlace[], { order, kinds }: Pick<Frame, 'order' | 'kinds'> = app.store.frame(), skip?: (video: NasVideo) => boolean): PhotoRun {
+export function framePhotos(app: App, places: readonly FramePlace[], { order, kinds, waits = false }: Pick<Frame, 'order' | 'kinds'> & { waits?: boolean } = app.store.frame(), skip?: (video: NasVideo) => boolean): PhotoRun {
   const { store } = app, secret = store.range('private').places, inPrivate = store.open && places.every(p => store.hidden(p, secret)), closed = (where: Where) => !inPrivate && store.hidden(where, secret), only = inTurn(), one = inTurn(), items: Shown[] = [], closing = new AbortController(); let walk: PhotoWalk | undefined;
   const list = (device: NasServer, folder: string) => only(() => readFolder(app, device, folder, closing.signal));
   /** A drive may come back under another name: the one that has the folder is meant. */
@@ -32,10 +32,10 @@ export function framePhotos(app: App, places: readonly FramePlace[], { order, ki
   }
   const wanted = (entry: NasPhoto | NasVideo) => entry.kind === 'photo' ? kinds !== 'videos' && !formats.refused(entry.format) : kinds !== 'photos' && app.playable && !skip?.(entry);
   return {
-    round: false, device: places[0]?.device, only, label: () => '', end() { closing.abort(); walk?.stop(); }, again(index) { walk?.stop(); walk = undefined; items.length = Math.min(items.length, Math.max(0, index)); },
+    round: false, device: places[0]?.device, only, label: () => '', end() { closing.abort(); walk?.stop(); }, go() { walk?.go(); }, again(index) { walk?.stop(); walk = undefined; items.length = Math.min(items.length, Math.max(0, index)); },
     item: index => one(async () => {
       while (index >= 0 && items.length <= index) {
-        walk ??= new PhotoWalk(await Promise.all(places.filter(p => !closed(p)).map(present)), list, { order, wanted, closed }); const next = await walk.next(); if (!next) { const { failure } = walk; walk = undefined; if (failure) throw failure; return undefined; } items.push(next);
+        walk ??= new PhotoWalk(await Promise.all(places.filter(p => !closed(p)).map(present)), list, { order, wanted, closed, waits }); const next = await walk.next(); if (!next) { const { failure } = walk; walk = undefined; if (failure) throw failure; return undefined; } items.push(next);
       }
       return items[index];
     }),

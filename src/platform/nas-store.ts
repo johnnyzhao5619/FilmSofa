@@ -14,10 +14,13 @@ export const TRACK_LANGUAGES = ['zh', 'en', 'fr', 'ja', 'ko', 'de', 'es', 'it', 
 export type TrackLanguage = typeof TRACK_LANGUAGES[number];
 /** How long children may watch at one time; 0 is without a limit. */
 export const KIDS_MINUTES = [0, 15, 30, 45, 60, 90, 120] as const;
+export type KidsMinutes = typeof KIDS_MINUTES[number];
+/** What was watched today, and the limit if this time has its own. */
+interface KidsTime { day: string; ms: number; limit?: KidsMinutes }
 export type CaptionSize = 'small' | 'medium' | 'large';
 /** What happens with a half-watched video: go on, ask first, start again (still recording), or record nothing. */
 export type NasResume = 'continue' | 'ask' | 'start' | 'off';
-export interface NasView { order: 'name' | 'date'; caption: CaptionSize; resume: NasResume; language: 'auto' | Language; /** How every video starts; what is changed while one plays is for that time only. */ rate: VodRate; sound: 'auto' | TrackLanguage; subtitles: 'auto' | 'off' | TrackLanguage; kidsMinutes: typeof KIDS_MINUTES[number]; }
+export interface NasView { order: 'name' | 'date'; caption: CaptionSize; resume: NasResume; language: 'auto' | Language; /** How every video starts; what is changed while one plays is for that time only. */ rate: VodRate; sound: 'auto' | TrackLanguage; subtitles: 'auto' | 'off' | TrackLanguage; kidsMinutes: KidsMinutes; }
 /** A chosen folder; with `film` only this one video of it. */
 export interface FramePlace extends Where { title: string; film?: NasVideo }
 export interface Range { places: FramePlace[]; order: 'shuffle' | 'albums' | 'name'; /** Of a playlist. */ name?: string }
@@ -42,6 +45,8 @@ function places(value: unknown): FramePlace[] {
 export class NasStore {
   /** The right PIN was entered and the viewer has not left the private pages since. */
   open = false;
+  /** A grown-up changes what children may watch, without leaving kids mode. */
+  tending = false;
   constructor(private readonly storage: StorageApi | undefined, private readonly now: () => number = Date.now) {}
   /** Devices on the network; USB drives are only shown while they are plugged in. */
   devices(): NasServer[] { const rows = this.read(DEVICES); return Array.isArray(rows) ? rows.slice(0, KEEP_DEVICES).flatMap(row => { try { return [parseNasServer(row)]; } catch { return []; } }) : []; }
@@ -131,15 +136,18 @@ export class NasStore {
   forKids(where: Where, video?: NasVideo): boolean { return !this.hidden(where) && this.range('kids').places.some(p => p.film ? !!video && p.folder === where.folder && inside(where, p) && nasKey(p.film) === nasKey(video) : inside(where, p)); }
   get kids(): boolean { return this.read(KIDS) === true; }
   setKids(on: boolean): boolean { return this.write(KIDS, on); }
-  private spent: { day: string; ms: number } | undefined;
-  private used(): { day: string; ms: number } {
-    const day = new Date(this.now()).toDateString(), kept = this.spent ?? this.read(KIDS_TIME) as Partial<{ day: string; ms: number }> | null; return this.spent = { day, ms: kept?.day === day && Number.isFinite(kept.ms) ? kept.ms! : 0 };
+  private spent: KidsTime | undefined;
+  private used(): KidsTime {
+    const day = new Date(this.now()).toDateString(), kept = this.spent ?? this.read(KIDS_TIME) as Partial<KidsTime> | null; if (kept?.day !== day) return this.spent = { day, ms: 0 };
+    return this.spent = { day, ms: Number.isFinite(kept.ms) ? kept.ms! : 0, ...(KIDS_MINUTES.includes(kept.limit!) ? { limit: kept.limit! } : {}) };
   }
   /** What is left of the time children may watch. It stays used up after a restart, until `giveKids` or the next day. */
-  kidsLeft(): number { const { kidsMinutes } = this.view(); return kidsMinutes ? Math.max(0, kidsMinutes * 60000 - this.used().ms) : Infinity; }
+  kidsLeft(): number { const minutes = this.used().limit ?? this.view().kidsMinutes; return minutes ? Math.max(0, minutes * 60000 - this.used().ms) : Infinity; }
   spendKids(ms: number): void { const left = this.kidsLeft(); if (left === Infinity) return; const used = this.used(), before = used.ms; used.ms += ms; if (left <= ms || Math.floor(before / KIDS_TIME_STEP_MS) !== Math.floor(used.ms / KIDS_TIME_STEP_MS)) this.write(KIDS_TIME, { ...used, ms: Math.round(used.ms) }); }
-  /** So many minutes from now on, by default the whole time. */
-  giveKids(minutes: number = this.view().kidsMinutes): void { const used = this.used(); used.ms = (this.view().kidsMinutes - minutes) * 60000; this.write(KIDS_TIME, used); }
+  /** The time begins anew: the usual one, or only this once so many minutes, 0 without a limit. */
+  giveKids(limit?: KidsMinutes): void { this.spent = { day: this.used().day, ms: 0, ...(limit === undefined ? {} : { limit }) }; this.write(KIDS_TIME, this.spent); }
+  /** The usual time. It also holds from now on, unless this time has its own. */
+  keepKidsMinutes(kidsMinutes: KidsMinutes): void { this.keepView({ kidsMinutes }); if (this.used().limit === undefined) this.giveKids(); }
   private positions(book: Book): [string, number, number?][] {
     const value = this.read(BOOKS[book][0]), time = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0 && (n as number) <= MAX_MEDIA_MS;
     return Array.isArray(value) ? value.slice(0, KEEP).filter((p): p is [string, number, number?] => Array.isArray(p) && typeof p[0] === 'string' && time(p[1]) && (p[2] === undefined || time(p[2]))) : [];

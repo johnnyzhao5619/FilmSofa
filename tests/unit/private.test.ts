@@ -28,6 +28,9 @@ test('the time for children counts down, survives a restart and starts anew when
   let now = new Date(2026, 0, 5, 18).getTime(); const data = memory(), open = () => new NasStore(data, () => now), store = open(); store.spendKids(9e6); assert.equal(store.kidsLeft(), Infinity); store.keepView({ kidsMinutes: 30 }); assert.equal(store.kidsLeft(), 1800000);
   for (let i = 0; i < 60; i++) store.spendKids(1000); assert.equal(store.kidsLeft(), 1740000); assert.equal(open().kidsLeft(), 1740000); store.spendKids(1739500); assert.equal(store.kidsLeft(), 500); store.spendKids(1000); assert.equal(store.kidsLeft(), 0); assert.equal(open().kidsLeft(), 0);
   store.giveKids(15); assert.equal(store.kidsLeft(), 900000); assert.equal(open().kidsLeft(), 900000); store.giveKids(); assert.equal(open().kidsLeft(), 1800000); store.spendKids(1800000); now += 12 * HOUR; assert.equal(store.kidsLeft(), 1800000, 'also while the app stays open');
+  // This time has its own limit, kept over a restart, until the next day; the usual one stays as it was, and holds at once when this time has none.
+  store.giveKids(0); assert.equal(open().kidsLeft(), Infinity); store.keepKidsMinutes(45); assert.equal(open().kidsLeft(), Infinity); now += 24 * HOUR; assert.equal(store.kidsLeft(), 2700000); store.spendKids(2000000); store.keepKidsMinutes(30); assert.equal(open().kidsLeft(), 1800000);
+  const day = new Date(now).toDateString(); data.setItem('filmsofa.kids-time.v1', JSON.stringify({ day, ms: 0, limit: 7 })); assert.equal(open().kidsLeft(), 1800000, 'only a limit that can be chosen');
   data.setItem('filmsofa.kids-time.v1', '{"day":5,"ms":"x"}'); assert.equal(open().kidsLeft(), 1800000); data.setItem = () => { throw new Error('full'); }; store.giveKids(); store.spendKids(1800000); assert.equal(store.kidsLeft(), 0, 'also when nothing can be kept');
 });
 test('one record is taken out alone; a tick that cannot be kept is not told as kept', () => {
