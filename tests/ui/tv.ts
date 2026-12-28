@@ -44,6 +44,10 @@ export async function open(page: Page, options: Options = {}): Promise<string[]>
 export const tv = <T>(page: Page, use: (tv: Tv) => T): Promise<T> => page.evaluate(`(${use.toString()})(globalThis.tv)`) as Promise<T>;
 export const at = (page: Page, id: string) => page.locator(`[data-focus-id="${id}"]`);
 export const press = async (page: Page, ...keys: string[]) => { for (const key of keys) await page.keyboard.press({ ok: 'Enter', back: 'Escape', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[key] ?? key); };
+/** The page for choosing what one of the first page's cards plays. */
+export const choosing = async (page: Page, which: 'photos' | 'videos' | 'films') => { await at(page, 'home-set').click(); await at(page, `play-set-${['photos', 'videos', 'films'].indexOf(which)}`).click(); await expect(at(page, 'frame-places')).toBeVisible(); };
+/** A line behind “More” of a folder. */
+export const more = async (page: Page, name: string) => { await at(page, 'files-more').click(); await page.getByRole('dialog').getByRole('button', { name }).click(); };
 export const playing = (page: Page) => expect.poll(() => tv(page, t => t.state())).toBe('PLAYING');
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const folder = (id: string, title: string) => `<container id="${id}"><dc:title>${title}</dc:title></container>`;

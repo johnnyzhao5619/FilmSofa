@@ -1,5 +1,6 @@
 import { DomainError, type Language } from '../contracts/index.ts';
 import { MAX_MEDIA_MS } from '../contracts/media-limits.ts';
+import { VOD_RATES, type VodRate } from '../contracts/rates.ts';
 import { inside, nasKey, parseNasServer, parseNasVideo, RANGES_OF, type NasServer, type NasVideo, type RangeKind, type Where } from '../contracts/nas.ts';
 const DEVICES = 'filmsofa.devices.v1', VIEW = 'filmsofa.view.v1', FRAME = 'filmsofa.frame.v1', RANGES = 'filmsofa.ranges.v1', KIDS = 'filmsofa.kids.v1';
 /** What was watched, apart for everybody, for private folders and for kids mode. */
@@ -8,16 +9,19 @@ export type Book = keyof typeof BOOKS;
 export const MAX_SHIFT_MS = 60000;
 const KEEP_DEVICES = 24, /* shortcut: 200 ticked folders each, raise it when somebody has more */ KEEP_PLACES = 200, KEEP = 500, RECENTS = 12, NEAR_END_MS = 60000, MIN_MS = 30000;
 type StorageApi = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+/** Languages a viewer can ask for, by the codes the files use. */
+export const TRACK_LANGUAGES = ['zh', 'en', 'fr', 'ja', 'ko', 'de', 'es', 'it', 'pt', 'ru'] as const;
+export type TrackLanguage = typeof TRACK_LANGUAGES[number];
 export type CaptionSize = 'small' | 'medium' | 'large';
 /** What happens with a half-watched video: go on, ask first, start again (still recording), or record nothing. */
 export type NasResume = 'continue' | 'ask' | 'start' | 'off';
-export interface NasView { order: 'name' | 'date'; caption: CaptionSize; captions: boolean; resume: NasResume; language: 'auto' | Language; }
+export interface NasView { order: 'name' | 'date'; caption: CaptionSize; resume: NasResume; language: 'auto' | Language; /** How every video starts; what is changed while one plays is for that time only. */ rate: VodRate; sound: 'auto' | TrackLanguage; subtitles: 'auto' | 'off' | TrackLanguage; }
 /** A chosen folder; with `film` only this one video of it. */
 export interface FramePlace extends Where { title: string; film?: NasVideo }
-export interface Range { places: FramePlace[]; deep: boolean; order: 'shuffle' | 'albums' | 'name' }
+export interface Range { places: FramePlace[]; order: 'shuffle' | 'albums' | 'name' }
 export const FRAME_SECONDS = [10, 5, 30, 60, 300, 1800] as const;
 export type FrameSeconds = typeof FRAME_SECONDS[number];
-/** `deep`: also the folders inside. `order`: everything together at random, one random folder after the other, or by name. */
+/** `order`: everything together at random, one random folder after the other, or by name. */
 export interface Frame extends Range { kinds: 'photos' | 'both' | 'videos'; seconds: FrameSeconds; fill: boolean; words: 'both' | 'clock' | 'photo' | 'none' }
 const one = <T extends string | number>(value: unknown, of: readonly T[]): T => of.includes(value as T) ? value as T : of[0]!;
 /** Half-watched videos with their device and folder, so the next episode is still known. */
@@ -66,24 +70,24 @@ export class NasStore {
   erase(video: NasVideo, book: Book): void { this.drop(video, book); this.write(BOOKS[book][0], this.positions(book).filter(p => p[0] !== nasKey(video))); }
   view(): NasView {
     const v = this.read(VIEW) as Partial<NasView> | null;
-    return { order: one(v?.order, ['name', 'date']), caption: one(v?.caption, ['medium', 'small', 'large']), captions: v?.captions !== false, resume: one(v?.resume, ['continue', 'ask', 'start', 'off']), language: one(v?.language, ['auto', 'en', 'zh', 'fr', 'ja', 'ko']) };
+    return { order: one(v?.order, ['name', 'date']), caption: one(v?.caption, ['medium', 'small', 'large']), resume: one(v?.resume, ['continue', 'ask', 'start', 'off']), language: one(v?.language, ['auto', 'en', 'zh', 'fr', 'ja', 'ko']), rate: one(v?.rate, [1, ...VOD_RATES]), sound: one(v?.sound, ['auto', ...TRACK_LANGUAGES]), subtitles: one(v?.subtitles, ['auto', 'off', ...TRACK_LANGUAGES]) };
   }
   keepView(change: Partial<NasView>): void { this.write(VIEW, { ...this.view(), ...change }); }
   frame(): Frame {
     const v = this.read(FRAME) as Partial<Frame> | null;
-    return { places: places(v?.places), deep: v?.deep !== false, kinds: one(v?.kinds, ['photos', 'both', 'videos']), order: one(v?.order, ['shuffle', 'albums', 'name']), seconds: one(v?.seconds, FRAME_SECONDS), fill: v?.fill === true, words: one(v?.words, ['both', 'clock', 'photo', 'none']) };
+    return { places: places(v?.places), kinds: one(v?.kinds, ['photos', 'both', 'videos']), order: one(v?.order, ['shuffle', 'albums', 'name']), seconds: one(v?.seconds, FRAME_SECONDS), fill: v?.fill === true, words: one(v?.words, ['both', 'clock', 'photo', 'none']) };
   }
   keepFrame(change: Partial<Frame>): boolean { return this.write(FRAME, { ...this.frame(), ...change }); }
   range(kind: RangeKind): Range {
     if (kind === 'photos') return this.frame(); const v = (this.read(RANGES) as Partial<Record<RangeKind, Partial<Range>>> | null)?.[kind];
-    return { places: places(v?.places), deep: v?.deep !== false, order: one(v?.order, ['shuffle', 'name']) };
+    return { places: places(v?.places), order: one(v?.order, ['shuffle', 'name']) };
   }
   keepRange(kind: RangeKind, change: Partial<Range>): boolean { return kind === 'photos' ? this.keepFrame(change) : this.write(RANGES, { ...this.read(RANGES) as object | null, [kind]: { ...this.range(kind), ...change } }); }
   chosen(kind: RangeKind, place: FramePlace): boolean { return this.range(kind).places.some(p => samePlace(p, place)); }
   /** Ticks a folder or video, or takes the tick away; tells whether it is ticked now. What lies in a newly ticked folder needs no tick of its own any more. */
   tick(kind: RangeKind, place: FramePlace): boolean {
-    const { places: before, deep } = this.range(kind), had = before.some(p => samePlace(p, place));
-    this.keepRange(kind, { places: had ? before.filter(p => !samePlace(p, place)) : [...before.filter(p => place.film || !(deep ? inside(p, place) : p.film && p.folder === place.folder && inside(p, place))), place] });
+    const { places: before } = this.range(kind), had = before.some(p => samePlace(p, place));
+    this.keepRange(kind, { places: had ? before.filter(p => !samePlace(p, place)) : [...before.filter(p => place.film || !inside(p, place)), place] });
     const now = this.chosen(kind, place); if (kind === 'private' && now) this.hide(place); return now; // read back: storage may be full
   }
   /** What becomes private leaves every other set, and what was watched of it goes to the private records. */

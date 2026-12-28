@@ -11,7 +11,7 @@ import { MediaSession } from '../media/session.ts';
 import { SeekPreview } from '../media/seek-preview.ts';
 import { SeekGesture } from '../media/seek-acceleration.ts';
 import type { AvplayBackend, FileTrack, TrackType } from '../platform/avplay.ts';
-import { MAX_SHIFT_MS, type CaptionSize, type NasStore } from '../platform/nas-store.ts';
+import { MAX_SHIFT_MS, TRACK_LANGUAGES, type CaptionSize, type NasStore, type NasView } from '../platform/nas-store.ts';
 import { nasShare } from '../platform/nas-share.ts';
 import { besideSubtitles, nasSubtitles, nasTracks } from '../platform/nas-client.ts';
 import { usb } from '../platform/usb.ts';
@@ -19,7 +19,7 @@ import { createNasPlayer } from '../platform/samsung.ts';
 import { button as makeButton, clockTime } from '../ui/dom.ts';
 import { setDisabled, setHidden, setText } from '../ui/dom-write.ts';
 import { SubtitleView } from '../ui/subtitle-view.ts';
-import { inViewersLanguage, languageName, t } from '../ui/words.ts';
+import { inLanguage, languageName, t } from '../ui/words.ts';
 import { ICONS, openPlayerSettings, PlayerPresentation, setIcon, setLabel } from './player-presentation.ts';
 import { openRatePicker, rateName } from './rate-picker.ts';
 import type { TvShell } from './tv-shell.ts';
@@ -27,7 +27,7 @@ import { VodControls } from './vod-controls.ts';
 /** What plays before and after the current file: a folder in order, or random picks. */
 export interface NasRun {
   readonly label: string;
-  /** In order continues and records where each file stopped; random picks start at the beginning and record nothing. */
+  /** Continues and records where each file stopped, or starts at the beginning and records nothing, as random picks do. */
   readonly resume: boolean;
   /** The folder of the current file, for the record. */
   where?(): Where;
@@ -58,8 +58,8 @@ export function trackLabel(track: { language: string; name?: string; codec: stri
   const words = [...new Set([languageName(track.language), track.name])].filter(Boolean), label = [...(words.length ? words : [t('track', position + 1)]), track.channels >= 6 ? t('surround') : ''].filter(Boolean).join(' · ');
   return SILENT.test(track.codec) ? t('maySilent', label) : label;
 }
-/** Without a choice of the viewer: their language first, then the file's own default. */
-export function usualSubtitle(tracks: readonly SubtitleTrack[]): SubtitleTrack | undefined { return tracks.find(inViewersLanguage) ?? tracks.find(track => track.usual) ?? tracks[0]; }
+/** Without a choice of the viewer: their language first, or the one `wanted` for every video, then the file's own default. */
+export function usualSubtitle(tracks: readonly SubtitleTrack[], wanted?: string): SubtitleTrack | undefined { return tracks.find(track => inLanguage(track, wanted)) ?? tracks.find(track => track.usual) ?? tracks[0]; }
 function sameTrack<T extends { language: string; name?: string }>(tracks: readonly T[], wanted: { language: string; name: string; position: number }): T | undefined { return tracks.find(t => t.name && t.name === wanted.name && t.language === wanted.language) ?? tracks.find(t => t.language && t.language === wanted.language) ?? tracks[wanted.position]; }
 /** Subtitle rows may carry simple markup; only their words are shown. */
 export function subtitleText(raw: string): string { return raw.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>|\{\\[^}]*\}/g, '').trim().slice(0, 500); }
@@ -69,7 +69,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     const panel = document.createElement('section'), title = document.createElement('h2'), timeline = document.createElement('p'), status = document.createElement('p'), controls = document.createElement('div'), content = document.createElement('div'), caption = document.createElement('p');
     panel.className = 'media-panel vod-panel'; timeline.setAttribute('role', 'timer'); status.setAttribute('role', 'status'); caption.className = 'nas-caption'; caption.hidden = true;
     let video = first, session: MediaSession | undefined, backend: AvplayBackend | undefined;
-    let busy = true, blocked = false, automatic = true, subtitles = true, rateNow: VodRate = 1, header: MatroskaTrack[] = [], fill = false, failed = false, wokeUp = false, relayed = false, reached = 0, skips = 0, note = '', terminal = '', silent = '', tracksRead = false, fileRead = false, savedAt = 0, choices = 0, shift = 0, kept = 0, known = 0;
+    let busy = true, blocked = false, automatic = true, subtitles = store.view().subtitles !== 'off', rateNow: VodRate = store.view().rate, header: MatroskaTrack[] = [], fill = false, failed = false, wokeUp = false, relayed = false, reached = 0, skips = 0, note = '', terminal = '', silent = '', tracksRead = false, fileRead = false, savedAt = 0, choices = 0, shift = 0, kept = 0, known = 0;
     /** `away`: until the app is in front again. `cut`: what was stopped for that. `begun`: the open video has told its time. */
     let away: Promise<void> | undefined, arrive = () => {}, cut: { paused: boolean; shift: number } | undefined, held = false, begun = false;
     /** The viewer's track choice goes on to the next episode: same language, else same place in the list. */
@@ -192,10 +192,11 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       silent = codecs.length > 0 && codecs.every(track => SILENT.test(track.codec)) ? t(convertible ? 'noSoundShare' : 'noSound') : ''; update();
     }
     function keepTracks(): void {
+      const { sound, subtitles: caption } = store.view(), language = caption === 'auto' || caption === 'off' ? undefined : caption;
       for (const type of ['AUDIO', 'TEXT'] as const) {
         const wanted = wantedTracks[type], { tracks } = named(type), mine = type === 'TEXT' ? ownTracks() : [];
-        if (type === 'TEXT') { const choice = wanted ? sameTrack([...tracks, ...mine], wanted) : beside.length ? usualSubtitle(beside.map(b => b.track)) : tracks.length ? undefined : usualSubtitle(mine), track = mine.find(m => m === choice); if (track) { if (subtitles) { clearCaption(); show(track); } continue; } }
-        const track = wanted ? sameTrack(tracks, wanted) : type === 'TEXT' ? tracks.find(inViewersLanguage) : undefined; if (track && !track.selected) backend?.selectTrack(type, track.index);
+        if (type === 'TEXT') { const choice = wanted ? sameTrack([...tracks, ...mine], wanted) : beside.length ? usualSubtitle(beside.map(b => b.track), language) : tracks.length ? undefined : usualSubtitle(mine, language), track = mine.find(m => m === choice); if (track) { if (subtitles) { clearCaption(); show(track); } continue; } }
+        const track = wanted ? sameTrack(tracks, wanted) : type === 'TEXT' ? tracks.find(track => inLanguage(track, language)) : sound === 'auto' ? undefined : tracks.find(track => inLanguage(track, sound)); if (track && !track.selected) backend?.selectTrack(type, track.index);
       }
     }
     /** Closes whatever is open over the player. */
@@ -220,6 +221,13 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
     const captionSize = () => { const now = store.view().caption; caption.dataset.size = now; setText(size, t('captionSize', t(now))); }; captionSize();
     const offset = button('nas-subtitle-shift', '', () => retime(0));
     const auto = button('nas-automatic', '', () => { automatic = !automatic; if (!automatic) clearTimeout(skipTimer); update(); });
+    /** Speed, sound and subtitles as they are now: for this time only, unless the viewer keeps them for every video. */
+    const usual = (): Pick<NasView, 'rate' | 'sound' | 'subtitles'> => {
+      const { sound, subtitles: caption } = store.view(), code = (type: TrackType) => { const wanted = wantedTracks[type]; return wanted && TRACK_LANGUAGES.find(language => inLanguage(wanted, language)); };
+      return { rate: rateNow, sound: code('AUDIO') ?? sound, subtitles: !subtitles ? 'off' : code('TEXT') ?? (caption === 'off' ? 'auto' : caption) };
+    };
+    const isUsual = () => { const now = usual(), kept = store.view(); return now.rate === kept.rate && now.sound === kept.sound && now.subtitles === kept.subtitles; };
+    const keep = store.kids ? undefined : button('nas-keep', '', () => { store.keepView(usual()); update(); });
     const start = button('nas-restart', t('resumeStart'), () => { note = ''; void toPlayer().then(() => { if (ready()) jump(0); }); });
     if (run.list) button('nas-playlist', t('playlist'), playlist);
     /** Left and Right on the subtitle line move the subtitles in time. */
@@ -256,7 +264,7 @@ export function openNasPlayer(shell: TvShell, first: NasVideo, run: NasRun, serv
       setDisabled(toggle, !available && !(s?.seeking && !busy && !terminal)); for (const b of [audio, text]) setDisabled(b, !available);
       setDisabled(rate, !playing || !available); setDisabled(picture, !available); setDisabled(start, !available); setDisabled(offset, !available || !subtitles || !own && !twin(shownByTv())); setHidden(again, !terminal || blocked); setDisabled(again, busy);
       setLabel(again, t(failed ? 'failRetry' : 'watchAgain')); setLabel(toggle, t(playing ? 'pause' : 'play')); setIcon(toggle, playing ? ICONS.pause : ICONS.play); setText(rate, t('speed', rateName(s?.acceptedRate ?? 1))); setText(picture, t('pictureShape', t(fill ? 'pictureFill' : 'pictureOriginal')));
-      setText(offset, t('captionShift', !shift ? t('shiftNone') : t(shift > 0 ? 'shiftLater' : 'shiftEarlier', Math.abs(shift) / 1000))); setText(auto, t('autoNext', t(automatic ? 'on' : 'off')));
+      setText(offset, t('captionShift', !shift ? t('shiftNone') : t(shift > 0 ? 'shiftLater' : 'shiftEarlier', Math.abs(shift) / 1000))); setText(auto, t('autoNext', t(automatic ? 'on' : 'off'))); if (keep) setText(keep, t(isUsual() ? 'keptDefault' : 'keepDefault'));
       presentation.update(place(), length() || known || video.durationMs, available && !!length(), run.label);
       layer.update(!!playing, !available || preview.targetMs !== undefined); if (bare && playing && available) { bare = !layer.hide(); if (!bare) panel.classList.remove('bare'); }
       // Opening disables the controls: the focus waits on a usable one, then returns to where the viewer was (Pause at first).

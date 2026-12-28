@@ -3,7 +3,7 @@ import { shuffled } from './shuffle.ts';
 /** A photo or video with where it lies. */
 export interface Shown { entry: NasPhoto | NasVideo; device: NasServer; album: string; /** Its folder. */ where?: Where }
 export interface WalkPlace extends Where { title: string; /** Only this video of the folder. */ film?: NasVideo }
-export interface WalkChoice { deep: boolean; order: 'shuffle' | 'albums' | 'name'; wanted(entry: NasPhoto | NasVideo): boolean; /** A folder to stay out of. */ closed?(where: Where): boolean }
+export interface WalkChoice { order: 'shuffle' | 'albums' | 'name'; wanted(entry: NasPhoto | NasVideo): boolean; /** A folder to stay out of. */ closed?(where: Where): boolean }
 // shortcut: 20,000 photos in 5,000 folders are remembered; raise it when somebody has more, at about 10 MB for each 20,000.
 const MAX_SHOWN = 20000, MAX_FOLDERS = 5000;
 /** Everything in some folders, without an end and without a repeat before all of it was shown. The first photo comes from the first folder
@@ -20,7 +20,7 @@ export class PhotoWalk {
       const [place] = open.splice(named ? -1 : Math.floor(this.random() * open.length), 1) as [WalkPlace], { device, folder, title, above, film } = place, key = `${device.base}|${folder}|${film ? nasKey(film) : ''}`; if (seen.has(key)) continue; seen.add(key);
       let entries: readonly NasEntry[]; try { entries = await this.list(device, folder); } catch (error) { this.failure ??= error; continue; }
       if (film) entries = entries.filter(e => e.kind === 'video' && nasKey(e) === nasKey(film));
-      if (this.choice.deep) open.push(...entries.filter(e => e.kind === 'folder').map(e => ({ device, folder: e.id, title: e.title, above: [...above ?? [], folder] })).filter(p => !this.choice.closed?.(p)).reverse());
+      open.push(...entries.filter(e => e.kind === 'folder').map(e => ({ device, folder: e.id, title: e.title, above: [...above ?? [], folder] })).filter(p => !this.choice.closed?.(p)).reverse());
       const files = entries.flatMap(entry => entry.kind === 'folder' ? [] : [{ entry, device, album: title, where: { device, folder, ...(above ? { above } : {}) } }]); if (files.length) yield files;
     }
   }

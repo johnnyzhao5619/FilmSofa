@@ -6,6 +6,7 @@ import { hostOf } from '../contracts/nas.ts';
 import { button, clockTime, el, symbol, wire } from '../ui/dom.ts';
 import { t } from '../ui/words.ts';
 import { signIn } from './devices.ts';
+import { choose } from './dialogs.ts';
 import { filmsOf, known, list, photoFolder, photosOf, playRandom, playVideo, sorted, trouble, whereIs, type App, type Listing } from './library.ts';
 import { folderPhotos, framePhotos, openPhotos } from './photos.ts';
 import { newPin } from './pin.ts';
@@ -21,14 +22,15 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
   const random = act('files-random', t('random'), () => { void shuffle(); }), order = act('files-order', '', () => { app.store.keepView({ order: app.store.view().order === 'date' ? 'name' : 'date' }); show(listing!, 'files-order'); });
   const { store } = app, { kids } = store, place = () => ({ ...whereIs(app, device, listing!.folder), title: route.title }), inFrame = () => store.chosen('photos', place()), hidden = store.hidden(whereIs(app, device, folder));
   const slides = act('files-slides', t('slideshow'), () => openPhotos(app, framePhotos(app, [place()]), 0, true));
-  const frame = act('files-frame', '', () => { const has = !store.tick('photos', place()); frame.textContent = t(has ? 'frameAdd' : 'frameHas'); app.say(t(has ? 'frameTaken' : 'frameAdded')); });
+  const frame = () => app.say(t(store.tick('photos', place()) ? 'frameAdded' : 'frameTaken'));
   /** A folder that becomes private disappears at once, so the page goes back. Inside a private one only its own page can end that. */
-  const secret = act('files-private', '', () => {
-    if (store.chosen('private', place())) { store.tick('private', place()); app.say(t('privateTaken')); secret.textContent = t('privateAdd'); return; }
+  const secret = () => {
+    if (store.chosen('private', place())) { store.tick('private', place()); app.say(t('privateTaken')); return; }
     const hide = () => { if (!store.tick('private', place())) { app.say(t('restart')); return; } app.say(t('privateAdded')); void app.shell.back(); }; if (app.pin.known) hide(); else newPin(app, hide);
-  });
+  };
   const pictures = act('files-photos', t('photosTitle'), () => { void toPhotos(); }), library = !folder && device.base.startsWith('http:');
-  const refresh = act('files-refresh', t('refresh'), () => { void load(); }), other = act('files-user', t('otherUser'), () => signIn(app, device, () => { void load(); }));
+  const refresh = act('files-refresh', t('refresh'), () => { void load(); }), otherUser = () => signIn(app, device, () => { void load(); }), other = act('files-user', t('otherUser'), otherUser);
+  let extras: (() => readonly (readonly [string, () => void])[]) = () => []; const more = act('files-more', t('more'), () => choose(app.shell, 'files-more', t('more'), '', extras()));
   const lines = (box: HTMLElement, wide: number) => { const cards = [...box.querySelectorAll<HTMLElement>('button')]; return Array.from({ length: Math.ceil(cards.length / wide) }, (_, i) => cards.slice(i * wide, (i + 1) * wide)); };
   const layout = () => wire([[...tools.querySelectorAll('button')], ...lines(folders, tiles ? COLUMNS : 1), ...lines(videos, tiles ? COLUMNS : 1), ...lines(photos, PHOTO_COLUMNS)]);
   /** Moves the focus only while the viewer is on this page. */
@@ -61,10 +63,12 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
     entries = sorted(app, read.entries).filter(e => e.kind === 'folder' ? hidden || !store.hidden({ device, folder: e.id, ...above }, places) : !kids || e.kind === 'video'); shown = 0; marks = []; folders.replaceChildren(); videos.replaceChildren(); photos.replaceChildren(); const films = filmsOf(entries), pictured = photosOf(entries), inner = entries.length - films.length - pictured.length;
     tiles = films.some(film => film.picture) || !films.length && pictured.length > 0; folders.className = tiles ? 'tiles' : 'rows'; videos.className = tiles ? 'tiles' : 'rows';
     status.textContent = entries.length ? [inner ? t('folders', inner) : '', films.length ? t('videos', films.length) : '', pictured.length ? t('photos', pictured.length) : ''].filter(Boolean).join(' · ') : t('empty');
-    order.textContent = t(app.store.view().order === 'date' ? 'byDate' : 'byName'); frame.textContent = t(inFrame() ? 'frameHas' : 'frameAdd'); const dates = films.length > 1 ? films : pictured;
-    const own = folder && store.chosen('private', place()); secret.textContent = t(own ? 'privateTake' : 'privateAdd');
-    if (kids) tools.replaceChildren(...(films.length || inner ? [random] : []), refresh); else tools.replaceChildren(...(films.length || inner ? [random] : []), ...(pictured.length || inner && !library ? [slides, ...(hidden ? [] : [frame])] : []), ...(library ? [pictures] : []), ...(dates.length > 1 && dates.some(file => file.date) ? [order] : []), ...(folder && (own || !hidden) ? [secret] : []), refresh, ...(!folder && isShare(device) ? [other] : []));
-    draw(Math.max(CHUNK, number(focusId) + PHOTO_COLUMNS * 4)); const wanted = focusId ? node.querySelector<HTMLElement>(`[data-focus-id="${focusId}"]`) : null; node.dataset.initialFocusId = (wanted ?? folders.querySelector('button') ?? videos.querySelector('button') ?? photos.querySelector('button') ?? refresh).dataset.focusId!;
+    order.textContent = t(app.store.view().order === 'date' ? 'byDate' : 'byName'); const dates = films.length > 1 ? films : pictured;
+    const own = () => !!folder && store.chosen('private', place());
+    /** What is needed now and then waits behind one button, so that playing is always first. */
+    extras = () => [...(!hidden && (pictured.length || inner && !library) ? [[t(inFrame() ? 'frameHas' : 'frameAdd'), frame] as const] : []), ...(folder && (own() || !hidden) ? [[t(own() ? 'privateTake' : 'privateAdd'), secret] as const] : []), [t('refresh'), () => { void load(); }], ...(!folder && isShare(device) ? [[t('otherUser'), otherUser] as const] : [])];
+    if (kids) tools.replaceChildren(...(films.length || inner ? [random] : []), refresh); else tools.replaceChildren(...(films.length || inner ? [random] : []), ...(pictured.length || inner && !library ? [slides] : []), ...(library ? [pictures] : []), ...(dates.length > 1 && dates.some(file => file.date) ? [order] : []), more);
+    draw(Math.max(CHUNK, number(focusId) + PHOTO_COLUMNS * 4)); const wanted = focusId ? node.querySelector<HTMLElement>(`[data-focus-id="${focusId}"]`) : null; node.dataset.initialFocusId = (wanted ?? folders.querySelector('button') ?? videos.querySelector('button') ?? photos.querySelector('button') ?? (kids ? refresh : more)).dataset.focusId!;
     if (node.isConnected) land(node.querySelector<HTMLElement>(`[data-focus-id="${node.dataset.initialFocusId}"]`));
   }
   function failed(error: unknown): void {

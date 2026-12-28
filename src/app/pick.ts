@@ -3,7 +3,7 @@ import { inside, isShare, type NasEntry, type RangeKind, type Where } from '../c
 import type { PageRoute } from '../contracts/navigation.ts';
 import type { FramePlace } from '../platform/nas-store.ts';
 import { usb } from '../platform/usb.ts';
-import { button, el, wire } from '../ui/dom.ts';
+import { button, el, symbol, wire } from '../ui/dom.ts';
 import { t } from '../ui/words.ts';
 import { signIn } from './devices.ts';
 import { choose } from './dialogs.ts';
@@ -17,13 +17,16 @@ export async function pickDevice(app: App, owner: ResourceOwner, kind: RangeKind
     status.textContent = t('opening'); try { const folder = await photoFolder(device, owner.signal); if (owner.signal.aborted) return; status.textContent = folder ? '' : t('noPhotos'); if (folder) void shell.navigate({ page: 'pick', kind, device, folder, title: t('photosTitle') }); } catch (error) { if (!owner.signal.aborted) status.textContent = trouble(error, device); }
   };
   const ways = [...drives, ...store.devices()].flatMap(device => { const name = deviceName(device, drives); return kind === 'private' && device.base.startsWith('http:') ? [[`${name} · ${t('kindsVideos')}`, device, name, false], [`${name} · ${t('photosTitle')}`, device, name, true]] as const : [[name, device, name, kind === 'photos']] as const; });
+  if (ways.length === 1) { const [[, device, name, photos]] = ways as [typeof ways[number]]; await open(device, name, photos); return; }
   choose(shell, 'frame-device', t('frameFolder'), t(ways.length ? 'framePick' : 'frameNoDevice'), ways.length ? ways.map(([label, device, name, photos]) => [label, () => { void open(device, name, photos); }] as const) : [[t('back'), () => {}]]);
 }
 /** One folder with a tick for each folder in it: OK ticks, Right goes in. For children single videos can be ticked too. */
 export function pickPage(owner: ResourceOwner, app: App, route: Extract<PageRoute, { page: 'pick' }>): HTMLElement {
   const { kind, device, folder } = route, { shell, store } = app, node = el('section', 'page'), status = el('p', 'status'), rows = el('div', 'rows'); status.setAttribute('role', 'status');
-  let reading: AbortController | undefined, marks: (() => void)[] = []; const inner = new Map<string, NasEntry>();
-  const covered = (where: Where) => { const { places, deep } = store.range(kind); return deep && places.some(p => !p.film && (p.folder !== where.folder || p.device.base !== where.device.base) && inside(where, p)); };
+  let reading: AbortController | undefined, marks: (() => void)[] = []; const inner = new Map<string, NasEntry>(), ready = ({ photos: 'home-frame', videos: 'home-videos', films: 'home-films', kids: '', private: '' } as const)[kind];
+  /** Straight to playing, however deep the viewer went: the first page's own card is pressed, so Back ends there. */
+  const start = button('pick-start', t('frameStart'), () => { void shell.restart().then(() => { const card = document.querySelector<HTMLElement>(`#pages [data-focus-id="${ready}"]`); card?.focus(); card?.click(); }); }); start.className = 'row'; start.prepend(symbol('M7 4v16l13-8Z'));
+  const covered = (where: Where) => { const { places } = store.range(kind); return places.some(p => !p.film && (p.folder !== where.folder || p.device.base !== where.device.base) && inside(where, p)); };
   function line(id: string, place: FramePlace, name: string, note: string): HTMLButtonElement {
     const over = () => covered(place) || !!place.film && store.range(kind).places.some(p => !p.film && inside(place, p));
     const b = button(id, '', () => { if (over()) { app.say(t('pickInside')); return; } store.tick(kind, place); for (const mark of marks) mark(); }); b.className = 'row pick'; b.append(el('span', 'row-name', name), el('span', 'row-note', note));
@@ -33,11 +36,11 @@ export function pickPage(owner: ResourceOwner, app: App, route: Extract<PageRout
     const at = whereIs(app, device, listing.folder), above = device.base.startsWith('http:') ? { above: [listing.folder, ...at.above ?? []] } : {}; marks = []; inner.clear();
     const entries = sorted(app, listing.entries).filter(e => e.kind === 'folder' ? kind === 'private' || !store.hidden({ device, folder: e.id, ...above }) : e.kind === 'video' && kind === 'kids');
     // shortcut: every row at once; draw in steps like files.ts when somebody ticks in folders of thousands.
-    rows.replaceChildren(...(kind === 'private' && !folder ? [] : [line('pick-whole', { ...at, title: route.title }, t('pickWhole', route.title), '')]), ...entries.map((entry, i) => {
+    rows.replaceChildren(...(ready ? [start] : []), ...(kind === 'private' && !folder ? [] : [line('pick-whole', { ...at, title: route.title }, t('pickWhole', route.title), '')]), ...entries.map((entry, i) => {
       const id = `pick-${i}`; inner.set(id, entry); return entry.kind === 'video' ? line(id, { ...at, title: entry.title, film: entry }, entry.title, t('kindsVideos')) : line(id, { device, folder: entry.id, title: entry.title, ...above }, entry.title, '›');
     }));
-    for (const mark of marks) mark(); const buttons = [...rows.querySelectorAll('button')]; wire(buttons.map(b => [b])); status.textContent = t(entries.length ? 'pickHint' : 'pickNone');
-    const first = buttons.find(b => b.dataset.focusId === focusId) ?? buttons.find(b => b.dataset.focusId === 'pick-0') ?? buttons[0]; if (first) node.dataset.initialFocusId = first.dataset.focusId!; if (node.isConnected && !document.querySelector('#overlays>section')) first?.focus();
+    marks.push(() => { start.disabled = !store.range(kind).places.length; }); for (const mark of marks) mark(); const buttons = [...rows.querySelectorAll('button')]; wire(buttons.map(b => [b])); status.textContent = t(entries.length ? 'pickHint' : 'pickNone');
+    const first = buttons.find(b => b.dataset.focusId === focusId) ?? buttons.find(b => b.dataset.focusId === 'pick-0') ?? buttons.find(b => b !== start); if (first) node.dataset.initialFocusId = first.dataset.focusId!; if (node.isConnected && !document.querySelector('#overlays>section')) first?.focus();
   }
   async function load(focusId?: string): Promise<void> {
     reading?.abort(); const { signal } = reading = new AbortController(); status.textContent = t('opening');

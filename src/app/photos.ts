@@ -22,7 +22,7 @@ export function folderPhotos(device: NasServer, album: string, photos: readonly 
 }
 /** The photo frame, a slideshow of one folder, or videos one after the other: the viewer's choices say what comes and in which order. Private folders are left out,
  * unless the show was started inside one. */
-export function framePhotos(app: App, places: readonly FramePlace[], { deep, order, kinds }: Pick<Frame, 'deep' | 'order' | 'kinds'> = app.store.frame(), skip?: (video: NasVideo) => boolean): PhotoRun {
+export function framePhotos(app: App, places: readonly FramePlace[], { order, kinds }: Pick<Frame, 'order' | 'kinds'> = app.store.frame(), skip?: (video: NasVideo) => boolean): PhotoRun {
   const { store } = app, secret = store.range('private').places, inPrivate = store.open && places.every(p => store.hidden(p, secret)), closed = (where: Where) => !inPrivate && store.hidden(where, secret), only = inTurn(), one = inTurn(), items: Shown[] = [], closing = new AbortController(); let walk: PhotoWalk | undefined;
   const list = (device: NasServer, folder: string) => only(() => listNas(device, folder, closing.signal));
   /** A drive may come back under another name: the one that has the folder is meant. */
@@ -35,14 +35,14 @@ export function framePhotos(app: App, places: readonly FramePlace[], { deep, ord
     round: false, device: places[0]?.device, only, label: () => '', end() { closing.abort(); walk?.stop(); }, again(index) { walk?.stop(); walk = undefined; items.length = Math.min(items.length, Math.max(0, index)); },
     item: index => one(async () => {
       while (index >= 0 && items.length <= index) {
-        walk ??= new PhotoWalk(await Promise.all(places.filter(p => !closed(p)).map(present)), list, { deep, order, wanted, closed }); const next = await walk.next(); if (!next) { const { failure } = walk; walk = undefined; if (failure) throw failure; return undefined; } items.push(next);
+        walk ??= new PhotoWalk(await Promise.all(places.filter(p => !closed(p)).map(present)), list, { order, wanted, closed }); const next = await walk.next(); if (!next) { const { failure } = walk; walk = undefined; if (failure) throw failure; return undefined; } items.push(next);
       }
       return items[index];
     }),
   };
 }
 export type Row = { id: string; name: Word; keys: readonly Partial<Frame>[]; label(value: Partial<Frame>): string; show?: true };
-export const rowsOf = (kind: RangeKind): readonly Row[] => kind === 'photos' ? FRAME_ROWS : kind === 'kids' ? [VIDEO_ORDER] : [FRAME_ROWS[0]!, VIDEO_ORDER];
+export const rowsOf = (kind: RangeKind): readonly Row[] => kind === 'photos' ? FRAME_ROWS : [VIDEO_ORDER];
 const time = (seconds: number) => seconds < 60 ? t('seconds', seconds) : t('minutes', seconds / 60);
 const row = <K extends keyof Frame>(id: string, name: Word, key: K, options: readonly (readonly [Frame[K], () => string])[], show?: true): Row => ({ id, name, keys: options.map(([value]) => ({ [key]: value }) as Partial<Frame>), label: value => options.find(([v]) => v === (value as Frame)[key])![1](), ...(show ? { show } : {}) });
 const say = (word: Word) => () => t(word);
@@ -50,7 +50,6 @@ const say = (word: Word) => () => t(word);
 const VIDEO_ORDER = row('order', 'frameOrder', 'order', [['shuffle', say('orderShuffle')], ['name', say('orderNext')]]);
 /** Every choice of the photo frame. `show`: also offered while photos are on the screen. */
 export const FRAME_ROWS: readonly Row[] = [
-  row('inner', 'frameInner', 'deep', [[true, say('innerYes')], [false, say('innerNo')]]),
   row('kinds', 'frameKinds', 'kinds', [['photos', say('photosTitle')], ['both', say('kindsBoth')], ['videos', say('kindsVideos')]]),
   row('order', 'frameOrder', 'order', [['shuffle', say('orderShuffle')], ['albums', say('orderAlbums')], ['name', say('orderName')]]),
   row('seconds', 'frameSeconds', 'seconds', [...FRAME_SECONDS].sort((a, b) => a - b).map(s => [s, () => time(s)] as const), true),

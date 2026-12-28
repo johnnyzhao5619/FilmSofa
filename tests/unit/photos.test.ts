@@ -38,14 +38,14 @@ test('a HEIC photo comes apart into its tiles, how it lies, its small copy and i
 type Tree = Record<string, string[]>;
 const TREE: Tree = { A: ['A/x', '1.jpg', '2.jpg', '3.jpg'], 'A/x': ['4.jpg', '5.jpg'], B: ['6.jpg', '7.mp4', '8.heic'] };
 const list = (tree: Tree) => async (_device: NasServer, folder: string): Promise<NasEntry[]> => { if (!tree[folder]) throw new Error('gone'); return tree[folder].map((name): NasEntry => name.includes('.') ? { kind: name.endsWith('mp4') ? 'video' : 'photo', id: `${folder}/${name}`, title: name.split('.')[0]!, url: '', format: name.split('.')[1]!.toUpperCase(), picture: '', date: '', durationMs: 0, resolution: '' } as NasEntry : { kind: 'folder', id: name, title: name }); };
-const walk = (choice: Partial<WalkChoice>, tree = TREE, places = ['A', 'B']) => new PhotoWalk(places.map(folder => ({ device: drive, folder, title: folder })), list(tree), { deep: true, order: 'shuffle', wanted: e => e.kind === 'photo' && e.format === 'JPG', ...choice });
+const walk = (choice: Partial<WalkChoice>, tree = TREE, places = ['A', 'B']) => new PhotoWalk(places.map(folder => ({ device: drive, folder, title: folder })), list(tree), { order: 'shuffle', wanted: e => e.kind === 'photo' && e.format === 'JPG', ...choice });
 const take = async (from: PhotoWalk, count: number) => { const all: string[] = []; for (let i = 0; i < count; i++) all.push((await from.next())?.entry.title ?? '-'); return all; };
 test('the frame shows everything in every folder once before it repeats, and never the same photo twice in a row', async () => {
   for (let round = 0; round < 30; round++) { const all = await take(walk({}), 25); assert.deepEqual([...all.slice(0, 6)].sort(), ['1', '2', '3', '4', '5', '6']); all.forEach((title, i) => { if (i) assert.notEqual(title, all[i - 1]); }); for (let i = 6; i + 5 <= 25; i += 5) assert.equal(new Set(all.slice(i, i + 5)).size, 5); }
   const firsts = new Set<string>(); for (let i = 0; i < 80; i++) firsts.add((await take(walk({}), 1))[0]!); assert.ok(firsts.size > 3);
 });
-test('by name goes folder after folder and round again; random folders keep their inner order; folders inside can be left out', async () => {
-  assert.deepEqual(await take(walk({ order: 'name' }), 8), ['1', '2', '3', '4', '5', '6', '1', '2']); assert.deepEqual(await take(walk({ order: 'name', deep: false }), 5), ['1', '2', '3', '6', '1']);
+test('by name goes folder after folder and round again; random folders keep their inner order', async () => {
+  assert.deepEqual(await take(walk({ order: 'name' }), 8), ['1', '2', '3', '4', '5', '6', '1', '2']);
   const seen = new Set<string>(); for (let i = 0; i < 60; i++) { const all = (await take(walk({ order: 'albums' }), 6)).join(''); assert.match(all, /123/); assert.match(all, /45/); seen.add(all); } assert.ok(seen.size > 2);
   assert.deepEqual((await take(walk({ wanted: e => e.kind === 'video' || e.format === 'HEIC' }), 2)).sort(), ['7', '8']);
 });
@@ -63,7 +63,7 @@ test('a photo on a drive is read whole, its start alone, and its file is closed'
   await assert.rejects(photoBytes(url, AbortSignal.abort()), { code: 'cancelled' }); await assert.rejects(photoBytes('http://8.8.8.8:8200/a.jpg', signal));
 });
 test('the frame’s choices are kept, checked when read, and lose a device that was removed', () => {
-  const kept = new Map<string, string>(), store = new NasStore({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: k => { kept.delete(k); } }); assert.deepEqual(store.frame(), { places: [], deep: true, kinds: 'photos', order: 'shuffle', seconds: 10, fill: false, words: 'both' });
+  const kept = new Map<string, string>(), store = new NasStore({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: k => { kept.delete(k); } }); assert.deepEqual(store.frame(), { places: [], kinds: 'photos', order: 'shuffle', seconds: 10, fill: false, words: 'both' });
   const place = { device: drive, folder: 'Trip', title: 'Trip' }; store.keepFrame({ places: [place], seconds: 60 }); store.keepFrame({ order: 'albums' }); assert.deepEqual([store.frame().places, store.frame().seconds, store.frame().order], [[place], 60, 'albums']);
   store.forget(drive); assert.deepEqual(store.frame().places, []); kept.set('filmsofa.frame.v1', JSON.stringify({ places: [{ device: { base: 'http://8.8.8.8:8200', control: '', name: 'x' }, folder: '', title: '' }, 5], seconds: 7, order: 'x' })); assert.deepEqual([store.frame().places, store.frame().seconds, store.frame().order], [[], 10, 'shuffle']);
 });
