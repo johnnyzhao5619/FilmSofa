@@ -45,7 +45,7 @@ The question after the free month, the page with the code for the phone and the 
 4. `PRIVACY.md`: FilmSofa goes to the internet only when somebody chooses to pay or to restore; the payment provider handles the payment; the unlock service keeps a random number for this and deletes it after 24 hours.
 5. This page: the full description above, the buying page as the fourth screenshot with its price (Kids mode moves to an earlier place), and "3rd Party Billing" in the form.
 6. Ads come in the same version or soon after: the question says "now with a few ads".
-7. Buy and restore once on a real TV and a real phone. This was only tried in a browser with a stand-in for the service.
+7. Buy and restore once with the real service, a real phone and a real payment. On a TV (Tizen 10) this was tried only with a stand-in for the service.
 
 ## Pictures
 
