@@ -18,7 +18,7 @@
 - 设备没连上时首页会标出来，一键开始会先放别的；放到一半断开会自己重连，从原处接着放。
 - 儿童模式：专门给孩子的界面，大图卡片，不识字也能选；只能看家长勾选的视频，可以限定每次看多久，用真的钟面告诉孩子看到几点；家长设置和退出要密码。
 - “继续观看”可以逐条移除，也可以全部清除。
-- 简体中文、英文、法文、日文、韩文，跟随电视。
+- 简体中文、英文、西班牙文、法文、日文、韩文，跟随电视。
 - 第一个月没有广告，设置里看得到还剩几天。之后所有功能照样免费，打算加少量广告，也可以付一次永久去掉；儿童模式永远没有广告。现在的版本还没有广告，也不能付款。
 - 只读取文件，不改动；不收集数据，见[隐私政策](PRIVACY.md)。
 
@@ -40,7 +40,7 @@ npm run package
 
 ## English
 
-FilmSofa plays your own videos and shows your photos, also as a photo frame, on a Samsung TV (2021 and later) with just the remote: from a USB drive, a home NAS, or a folder shared by a computer. The app is written and passes its tests on a simulated TV; on one real TV it has started, found a NAS and played from it and from a USB drive, and it has shown photos from a NAS, also as a photo frame, while subtitles and photos on a drive are still untested there. HEIC photos open there too. Sets of folders to play, private folders behind a PIN and a kids mode were tried there with a NAS. It speaks English, Simplified Chinese, French, Japanese and Korean; it is not in the store. See the [store texts](docs/store/README.md) and the [privacy policy](PRIVACY.md).
+FilmSofa plays your own videos and shows your photos, also as a photo frame, on a Samsung TV (2021 and later) with just the remote: from a USB drive, a home NAS, or a folder shared by a computer. The app is written and passes its tests on a simulated TV; on one real TV it has started, found a NAS and played from it and from a USB drive, and it has shown photos from a NAS, also as a photo frame, while subtitles and photos on a drive are still untested there. HEIC photos open there too. Sets of folders to play, private folders behind a PIN and a kids mode were tried there with a NAS. It speaks English, Simplified Chinese, Spanish, French, Japanese and Korean; it is not in the store. See the [store texts](docs/store/listing.md) and the [privacy policy](PRIVACY.md).
 
 ## 许可
 

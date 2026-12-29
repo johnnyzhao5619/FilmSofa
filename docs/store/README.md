@@ -2,38 +2,41 @@
 
 Texts and pictures for Samsung Seller Office. The account owner registers, accepts the terms and submits.
 
-## Listing
+## The form, field by field
 
-**Name:** FilmSofa
+For the first release: free, United States only. The title, description, tags and "What's new" in six languages are in [listing.md](listing.md). Checked against Samsung's pages on 2026-12-28.
 
-**Short description:** Plays your own videos and photos from a USB drive, a NAS or a shared computer folder.
+| Field | Answer |
+| --- | --- |
+| Application name, type | FilmSofa, Tizen web app (.wgt). The name cannot be changed later. Default language: English |
+| Package | The signed file, renamed to something like `FilmSofa_0_1_12.wgt`: only letters, digits, spaces and `_` are allowed. Every update must be signed with the same author certificate, so keep a copy of it and its password outside this repository |
+| Category, age rating | Videos; All. The rating is for the app itself, which contains no films |
+| Languages | English, Spanish, French, Simplified Chinese, Japanese, Korean |
+| Privacy policy | `https://github.com/johnnyzhao5619/FilmSofa/blob/main/PRIVACY.md` |
+| Seller information | The account owner: name, support e-mail, home page, phone and postal address. An individual needs no registration number |
+| Country, billing | United States; Free |
+| Feature: external device | Yes, a USB drive. The viewer's own videos and photos |
+| Feature: player | AVPlay, over HTTP and from the drive. Video H.264, HEVC and others; sound AAC, AC3, DTS and others; MP4, MKV and others; no DRM; subtitles "Other". Under "Other": "Plays the viewer's own files; the TV decides which video formats work. The app turns DTS core sound into AC3 and draws SRT, ASS, PGS and VobSub subtitles itself." |
+| Feature: TTS | Yes, every control has a name for Voice Guide |
+| Feature: caption | **Open, see below** |
+| Features: in-app ads, Samsung Checkout, Smart View, overlay | No |
+| Verification | `ui-description.pptx`, moved into Samsung's template. No geo-blocking, no test account: there is no login of ours |
+| Model groups | 2021 and later (Tizen 6.0) |
+| Mandatory update; release with minor defects | No; yes |
 
-**Description:**
+**Note for tester:**
 
-Sit down, pick up the remote and watch your own videos.
+> FilmSofa has no content of its own. Please use a USB drive with a few videos and photos: copy an MP4 or MKV file and a subtitle file with the same name (film.mp4, film.srt) into a folder, plug the drive in, and press OK on "USB drive". No account, network or NAS is needed. This version is free, shows no ads and sells nothing; Settings explains that a few ads may come after the first 30 days. The interface description has the use cases step by step.
 
-- Plug in a USB drive and it appears on the first page. Three presses of OK and the video plays.
-- FilmSofa finds the NAS and computers in your home network by itself. No addresses to type.
-- "Continue watching" takes you back to where you stopped, with one press.
-- The next episode starts by itself, with the same subtitles, sound and speed.
-- Subtitles inside the video or in a file next to it, with size and timing you can change.
-- Choose the sound track, playback speed from 0.5× to 2×, and picture shape. Shuffle a whole folder.
-- Browse your photos, or let the TV be a photo frame. One press starts it; choose folders, order and time per photo if you like.
-- Playlists: name one, add folders or videos, and it gets its own card on the first page. Hide or move any card.
-- If a device is off, the first page says so and the rest still plays. If it goes away in the middle, the app reconnects and goes on from the same place.
-- Kids mode: big picture cards with only the videos you ticked, a time limit you set, and a PIN for the way out.
-- Folders you make private open only with the PIN.
-- English, Simplified Chinese, French, Japanese and Korean.
+Add the steps of "How to test without a NAS" below if there is room.
 
-FilmSofa contains no films or channels. It only reads your files and collects no data. Open source under the MIT License.
+### Still open
 
-Free for 30 days with no ads. After that everything stays free with a few ads, or pay once to remove them for good. Kids mode never shows ads.
-
-**Category:** Video. **Works with an external device:** yes, a USB drive, NAS or computer with the viewer's own videos. **Privacy policy:** [PRIVACY.md](../../PRIVACY.md)
-
-**First release:** United States, TVs from 2021 on (Tizen 6.0 and later).
-
-**Price:** Free. This version counts the free month and explains it in Settings. It shows no ads and sells nothing yet, so its form says no to in-app purchase and to third-party billing. Leave "or pay once to remove them for good" out of the description until paying is switched on.
+- **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer: ask before submitting.
+- **Samsung's template** for the interface description needs a Samsung Account to download.
+- **From a real TV:** the player picture, Voice Guide, and subtitles from a USB drive.
+- **The version** to submit: new number, a row in `REVISIONS`, signed package.
+- **The privacy policy** at the address above must be the text that belongs to the submitted version.
 
 ### When paying is switched on
 
@@ -43,8 +46,8 @@ The question after the free month, the page with the code for the phone and the 
 2. The payment provider and the unlock service run. The app expects what `tests/unlock-service.ts` answers; the service signs with its own private key, which never goes into this repository.
 3. In `app/index.html`: the service's address in `unlock-service` and at the end of `connect-src`, its public key in `unlock-key`. A test fails if one of the three is missing.
 4. `PRIVACY.md`: FilmSofa goes to the internet only when somebody chooses to pay or to restore; the payment provider handles the payment; the unlock service keeps a random number for this and deletes it after 24 hours.
-5. This page: the full description above, the buying page as the fourth screenshot with its price (Kids mode moves to an earlier place), and "3rd Party Billing" in the form.
-6. Ads come in the same version or soon after: the question says "now with a few ads". Samsung's terms ask for the TV's advertising ID with every ad, so `PRIVACY.md`, "collects no data" above and the app's About text change first. The rules are in [the plan](../PLAN.md), section 14.
+5. `listing.md`: say in all six languages that paying once removes the ads for good. This page: the buying page as the fourth screenshot with its price (Kids mode moves to an earlier place), and "3rd Party Billing" in the form.
+6. Ads come in the same version or soon after: the question says "now with a few ads". Samsung's terms ask for the TV's advertising ID with every ad, so `PRIVACY.md`, "collects no data" in `listing.md` and the app's About text change first. The rules are in [the plan](../PLAN.md), section 14.
 7. Buy and restore once with the real service, a real phone and a real payment. On a TV (Tizen 10) this was tried only with a stand-in for the service.
 8. After every quarter, within 30 days: report active users and sales by territory to Samsung, then pay its 30% within 30 days of the invoice. The account owner does this.
 
