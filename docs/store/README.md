@@ -32,7 +32,7 @@ The form has no field for a note to the testers. What they need to know, and wha
 - **From a real TV:** try subtitles from a USB drive.
 - **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device and Kids mode, whose buttons a test on the computer checks for names, and the page that shows one photo, which gives the photo's title and date as its name but has no such test.
 - **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
-- **The version** to submit: new number, a row in `REVISIONS`, signed package.
+- **The version** to submit is 0.1.12, signed on 2026-12-29. Apart from the number it is the same as the last 0.1.11 tried on a TV; 0.1.12 itself has not been on one. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
 - **The privacy policy** at the address above must be the text that belongs to the submitted version.
 
 ### When paying is switched on
@@ -77,14 +77,14 @@ With a computer: share a folder, connect the computer to the same network as the
 
 The "Application UI Description" Samsung asks for with every submission and every update: structure, use cases, every screen with numbered controls, remote keys and languages. Samsung wants its own template filled in, with its structure kept and its instructions and examples taken out. `tools/ui-description.py` does that.
 
-The template belongs to Samsung, so neither it nor the filled file is in this repository. Download it from [this page](https://developer.samsung.com/tv-seller-office/checklists-for-distribution/application-ui-description.html) with a Samsung Account and save it as `.local/samsung-ui-template.pptx`. For a new version of the app, add a row to `REVISIONS` in the script, then:
+The template belongs to Samsung, so neither it nor the filled file is in this repository. Download it from [this page](https://developer.samsung.com/tv-seller-office/checklists-for-distribution/application-ui-description.html) with a Samsung Account and save it as `.local/samsung-ui-template.pptx`. For a new version of the app, add a row to `REVISIONS` in the script (or change the last one, if Samsung never got it), then:
 
 ```bash
 SHOTS=1 npx playwright test shots -g "interface document"
 python3 tools/ui-description.py   # writes .local/ui-description.pptx; needs: pip install python-pptx==1.0.2
 ```
 
-The first version, for 0.1.11, was filled in on 2026-12-29. Look through it once in PowerPoint before submitting. The picture behind the player is a drawing here too.
+The first version, for 0.1.12, was filled in on 2026-12-29. Look through it once in PowerPoint before submitting. The picture behind the player is a drawing here too.
 
 In short:
 

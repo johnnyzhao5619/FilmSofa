@@ -15,7 +15,7 @@ from PIL import Image, ImageFont
 root = pathlib.Path(__file__).resolve().parent.parent
 shots, version = root / "dist/shots/ui", json.loads((root / "package.json").read_text("utf-8"))["version"]
 # A new row for every submission: file version, date, changes, author, app version.
-REVISIONS = [("1.0", "2026-12-29", "First version", "Weijia Zhao", "0.1.11")]
+REVISIONS = [("1.0", "2026-12-29", "First version", "Weijia Zhao", "0.1.12")]
 assert REVISIONS[-1][4] == version, "add a row to REVISIONS for this version of the app"
 
 prs = Presentation(root / ".local/samsung-ui-template.pptx"); prs.core_properties.title, prs.core_properties.author = "FilmSofa: Application UI Description", REVISIONS[-1][3]
