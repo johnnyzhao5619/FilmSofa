@@ -13,7 +13,7 @@ For the first release: free, United States only. The title, description, tags an
 | Category, age rating | Videos; All. The rating is for the app itself, which contains no films |
 | Languages | English, Spanish, French, Simplified Chinese, Japanese, Korean |
 | Privacy policy | `https://github.com/johnnyzhao5619/FilmSofa/blob/main/PRIVACY.md` |
-| Seller information | The account owner: name, support e-mail, home page, phone and postal address. An individual needs no registration number |
+| Seller information | The account owner: name, support e-mail, home page, phone and postal address. Samsung's guide marks all of it as shown on the TV. An individual needs no registration number. First create a group under Membership > Group Information: its name cannot be changed later, and its details are copied into the app |
 | Country, billing | United States; Free |
 | Feature: external device | Yes, a USB drive. The viewer's own videos and photos |
 | Feature: player | AVPlay, over HTTP and from the drive. Video H.264, HEVC and others; sound AAC, AC3, DTS and others; MP4, MKV and others; no DRM; subtitles "Other". Under "Other": "Plays the viewer's own files; the TV decides which video formats work. The app turns DTS core sound into AC3 and draws SRT, ASS, PGS and VobSub subtitles itself." |
