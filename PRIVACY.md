@@ -1,6 +1,6 @@
 # FilmSofa privacy policy
 
-Last updated: 28 December 2026
+Last updated: 29 December 2026
 
 FilmSofa collects no data. It has no accounts, no advertising, no analytics and no server of its own.
 
@@ -10,6 +10,7 @@ FilmSofa collects no data. It has no accounts, no advertising, no analytics and 
 - The titles of the videos you watched, where you stopped, and the folder they are in.
 - The folders you chose for the photo frame, for videos, for films and for kids mode, and the folders you made private.
 - What was watched in private folders and in kids mode, kept apart from the rest.
+- If you set a time limit for kids mode: how long videos have played there that day. Only the latest day is kept.
 - Your PIN, only as a salted hash. It keeps private folders out of sight in FilmSofa; it does not encrypt the files, and other apps can still open them.
 - Your settings.
 - When you first opened FilmSofa and on which days, up to three, to count the free month. It is not sent anywhere.
