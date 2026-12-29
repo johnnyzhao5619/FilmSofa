@@ -1,0 +1,191 @@
+"""Writes docs/store/ui-description.pptx, the "Application UI Description" Samsung asks for with every submission and every update.
+First: SHOTS=1 npx playwright test shots -g "interface document"   Needs: pip install python-pptx==1.0.2
+The parts and their order are those of https://developer.samsung.com/tv-seller-office/checklists-for-distribution/application-ui-description.html"""
+import io, json, pathlib, re
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.dml import MSO_THEME_COLOR as T
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml.ns import qn
+from pptx.util import Emu, Inches, Pt
+from PIL import Image, ImageFont
+
+root = pathlib.Path(__file__).resolve().parent.parent
+shots, version = root / "dist/shots/ui", json.loads((root / "package.json").read_text("utf-8"))["version"]
+# A new row for every submission: file version, date, changes, author, app version.
+REVISIONS = [("1.0", "2026-12-28", "First version", "Weijia Zhao", "0.1.11")]
+assert REVISIONS[-1][4] == version, "add a row to REVISIONS for this version of the app"
+
+prs = Presentation(); prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+prs.core_properties.title, prs.core_properties.author = "FilmSofa: Application UI Description", REVISIONS[-1][3]
+COLORS = {"dk1": "1A2233", "lt1": "FFFFFF", "dk2": "16233C", "lt2": "EEF2F8", "accent1": "16233C", "accent2": "C2185B", "accent3": "FFB938", "accent4": "4A5A78", "accent5": "2E7D6B", "accent6": "8A97AE"}
+theme = next(r.target_part for r in prs.slide_master.part.rels.values() if r.reltype.endswith("/theme")); xml = theme.blob.decode("utf-8")
+for name, value in COLORS.items(): xml, n = re.subn(rf"<a:{name}>.*?</a:{name}>", f'<a:{name}><a:srgbClr val="{value}"/></a:{name}>', xml, flags=re.S); assert n == 1, name
+theme._blob = re.sub(r'(<a:(?:major|minor)Font>\s*<a:latin typeface=")[^"]*', r"\1Arial", xml).encode("utf-8")
+LEFT, WIDE = 0.5, 12.333
+def box(shape, x, y, w, h): shape.left, shape.top, shape.width, shape.height = (Inches(v) for v in (x, y, w, h))
+COVER, TITLED = prs.slide_layouts[0], prs.slide_layouts[5]
+for holder in (prs.slide_master, COVER, TITLED):
+    for p in list(holder.placeholders):
+        kind = p.placeholder_format.type.name
+        if kind in ("DATE", "FOOTER", "SLIDE_NUMBER"): p._element.getparent().remove(p._element)
+        elif kind == "TITLE": box(p, LEFT, 0.35, WIDE, 0.6)
+        elif kind == "CENTER_TITLE": box(p, LEFT, 2.0, WIDE, 0.9)
+        elif kind == "SUBTITLE": box(p, LEFT, 2.95, WIDE, 0.8)
+        else: box(p, LEFT, 1.2, WIDE, 5.6)
+for layout in list(prs.slide_layouts):
+    if layout not in (COVER, TITLED): prs.slide_layouts.remove(layout)
+
+def style(run, size, bold=False, color=T.TEXT_1): run.font.size, run.font.bold = Pt(size), bold; run.font.color.theme_color = color
+def write(frame, lines, size, color=T.TEXT_1, align=None, after=0):
+    """Lines of text; **bold** at the start of one is a label."""
+    frame.word_wrap = True
+    for i, line in enumerate(lines):
+        p = frame.paragraphs[0] if i == 0 else frame.add_paragraph(); p.space_after = Pt(after)
+        if align is not None: p.alignment = align
+        for j, part in enumerate(re.split(r"\*\*(.+?)\*\*", line)):
+            if part: style(p.add_run(), size, j % 2 == 1, color); p.runs[-1].text = part
+def text(slide, x, y, w, h, lines, size=12, name="Text", **more):
+    shape = slide.shapes.add_textbox(*(Inches(v) for v in (x, y, w, h))); shape.name = name; f = shape.text_frame
+    f.margin_left = f.margin_right = f.margin_top = f.margin_bottom = 0; write(f, lines, size, **more); return shape
+def page(title, layout=TITLED):
+    slide = prs.slides.add_slide(layout); slide.shapes.title.text_frame.text = title; run = slide.shapes.title.text_frame.paragraphs[0].runs[0]; style(run, 24 if layout is TITLED else 40, True)
+    slide.shapes.title.text_frame.paragraphs[0].alignment = PP_ALIGN.LEFT; slide.shapes.title.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE; slide.shapes.title.text_frame.margin_left = 0; return slide
+
+FONTS = {bold: "/System/Library/Fonts/Supplemental/Arial" + (" Bold" if bold else "") + ".ttf" for bold in (False, True)}
+def height(value, width, size, bold=False):
+    """Inches a text needs in a column of this width, so that nothing runs off a slide unseen."""
+    font, lines = ImageFont.truetype(FONTS[bold], 100), 0
+    for part in value.split("\n"):
+        lines += 1; used = 0.0
+        for word in part.split(" "):
+            w = font.getlength(word + " ") / 100 * size / 72
+            if used and used + w > width - 0.17: lines += 1; used = 0.0
+            used += w
+    return lines * size * 1.2 / 72 + 0.09
+def table(slide, x, y, widths, head, rows, size=10.5, bottom=7.2, first_bold=False):
+    shape = slide.shapes.add_table(len(rows) + 1, len(widths), Inches(x), Inches(y), Inches(sum(widths)), Inches(0.3)); shape.name = "Table"; grid, total = shape.table, 0.0
+    for i, w in enumerate(widths): grid.columns[i].width = Inches(w)
+    for r, row in enumerate([head, *rows]):
+        tall = max(height(v, w, size, r == 0 or first_bold and c == 0) for c, (v, w) in enumerate(zip(row, widths, strict=True))); grid.rows[r].height = Inches(tall); total += tall
+        for c, value in enumerate(row):
+            cell = grid.cell(r, c); cell.margin_left = cell.margin_right = Inches(0.08); cell.margin_top = cell.margin_bottom = Inches(0.04); cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            cell.fill.solid(); cell.fill.fore_color.theme_color = T.ACCENT_1 if r == 0 else T.BACKGROUND_2 if r % 2 == 0 else T.BACKGROUND_1
+            write(cell.text_frame, value.split("\n"), size, T.BACKGROUND_1 if r == 0 else T.TEXT_1);
+            if r == 0 or first_bold and c == 0:
+                for run in [run for p in cell.text_frame.paragraphs for run in p.runs]: run.font.bold = True
+    assert y + total <= bottom, f"{slide.shapes.title.text_frame.text}: the table ends at {y + total:.2f} in"
+    return y + total
+
+def picture(slide, shot, x, y, w, parts, start=1):
+    """The screenshot with a number at the left edge of each part. `~` before a name: plain text, the number stands beside it, not on it."""
+    places, scale, d = json.loads((shots / f"{shot}.json").read_text("utf-8")), w / 1920, 0.23
+    small = io.BytesIO(); Image.open(shots / f"{shot}.png").convert("RGB").resize((1440, 810), Image.LANCZOS).save(small, "JPEG", quality=88, subsampling=0); image = slide.shapes.add_picture(small, Inches(x), Inches(y), width=Inches(w)); image.name = f"Screenshot {shot}"; image._element.nvPicPr.cNvPr.set("descr", f"Screenshot: {slide.shapes.title.text_frame.text}")
+    for n, part in enumerate(parts, start):
+        key = part.lstrip("~"); assert key in places, f"{shot}: no {key}"; px, py, _, ph = places[key]; top, end = max(py, 0), min(py + ph, 1080); assert end > top, f"{shot}: {key} is off the screen"
+        cx, cy = x + (px - (32 if part[0] == "~" else 0)) * scale, y + (top + end) / 2 * scale; dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, *(Inches(v) for v in (max(cx - d / 2, x), cy - d / 2, d, d))); dot.name = f"Label {n}"
+        dot.fill.solid(); dot.fill.fore_color.theme_color = T.ACCENT_2; dot.line.color.theme_color = T.BACKGROUND_1; dot.line.width = Pt(1); f = dot.text_frame; f.margin_left = f.margin_right = f.margin_top = f.margin_bottom = 0; f.word_wrap = False; f.vertical_anchor = MSO_ANCHOR.MIDDLE; write(f, [str(n)], 9, T.BACKGROUND_1, PP_ALIGN.CENTER); f.paragraphs[0].runs[0].font.bold = True
+HEAD = ("No.", "Element", "What it is, and what OK does")
+def rows_of(parts, start=1): return [(str(n), name, what) for n, (_, name, what) in enumerate(parts, start)]
+def screen(title, shot, note, parts):
+    slide = page(f"Menus and functions: {title}"); text(slide, LEFT, 1.0, WIDE, 0.45, [note], 12, "Description"); picture(slide, shot, LEFT, 1.6, 7.0, [p[0] for p in parts]); table(slide, 7.75, 1.6, (0.45, 1.5, 3.13), HEAD, rows_of(parts)); return slide
+def two(title, *sides):
+    """Two small screens on one slide: name, picture, note, parts."""
+    slide = page(f"Menus and functions: {title}")
+    for x, (name, shot, note, parts) in zip((LEFT, 6.867), sides, strict=True): text(slide, x, 1.0, 5.966, 0.6, [f"**{name}{'' if name[-1] == '?' else '.'}** {note}"], 11, "Description"); picture(slide, shot, x, 1.65, 4.6, [p[0] for p in parts]); table(slide, x, 4.4, (0.45, 1.75, 3.766), HEAD, rows_of(parts), 10)
+
+# 1. Title and revisions
+slide = page("FilmSofa", COVER); slide.placeholders[1].text_frame.text = ""; write(slide.placeholders[1].text_frame, ["Application UI Description", "Content provider: Weijia Zhao"], 18, align=PP_ALIGN.LEFT); slide.placeholders[1].text_frame.margin_left = 0
+slide.shapes.add_picture(str(root / "docs/store/icon-512x423.png"), Inches(LEFT), Inches(0.6), height=Inches(1.3))._element.nvPicPr.cNvPr.set("descr", "FilmSofa icon")
+text(slide, LEFT, 4.3, WIDE, 0.3, ["**Revision history**"], 14, "Revision heading"); table(slide, LEFT, 4.7, (1.3, 1.6, 5.433, 2.2, 1.8), ("File version", "Date", "Changes", "Author", "App version"), REVISIONS, 12)
+
+# 2. UI structure
+slide = page("UI structure"); text(slide, LEFT, 1.0, WIDE, 0.5, ["Back always returns to the box above, to the same place on it. On the First page, Back opens “Exit FilmSofa?”. A video also opens the Player from the First page and from Private folders; a folder also opens from Private folders."], 12, "Description")
+def node(x, y, w, label, fill, color, bold=True):
+    shape = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, *(Inches(v) for v in (x, y, w, 0.36))); shape.name = f"Screen {label}"; shape.adjustments[0] = 0.15; shape.fill.solid(); shape.fill.fore_color.theme_color = fill; shape.line.color.theme_color = T.ACCENT_1; shape.line.width = Pt(0.75)
+    f = shape.text_frame; f.margin_left = f.margin_right = Inches(0.04); f.margin_top = f.margin_bottom = 0; f.vertical_anchor = MSO_ANCHOR.MIDDLE; write(f, [label], 9.5, color, PP_ALIGN.CENTER); f.paragraphs[0].runs[0].font.bold = bold; return shape
+def join(a, a_side, b, b_side, kind=MSO_CONNECTOR.ELBOW): line = slide.shapes.add_connector(kind, 0, 0, 0, 0); line.begin_connect(a, a_side); line.end_connect(b, b_side); line.line.color.theme_color = T.ACCENT_4; line.line.width = Pt(1); line.name = "Path"
+TREE = [("Folder", ["More", "Add to a playlist", "Where to start?", "Sign in"]), ("Player", ["Subtitles", "Sound", "Player settings", "Playback speed", "Playlist"]), ("Photo", ["Slideshow options", "Photo frame show"]), ("Edit first page", ["New playlist", "Photo frame page", "Playlist page", "Playlist name", "Folders to show", "Add a folder", "Choose folders"]),
+        ("Add device", ["Device not listed?"]), ("Settings", ["Choice panel", "Clear watch history", "Manage devices", "About", "Kids mode page", "Usual time"]), ("Private", ["PIN", "Private folders"]), ("Kids mode", ["Children’s first page", "Children’s folder", "Clock", "PIN", "For parents", "Time for a rest", "Leave the app?"])]
+top = node(5.8, 1.75, 1.733, "First page", T.ACCENT_1, T.BACKGROUND_1); step = WIDE / len(TREE)
+join(top, 1, node(3.9, 1.75, 1.4, "Exit FilmSofa?", T.BACKGROUND_2, T.TEXT_1, False), 3, MSO_CONNECTOR.STRAIGHT); join(top, 3, node(8.033, 1.75, 1.4, "Tidy up", T.BACKGROUND_2, T.TEXT_1, False), 1, MSO_CONNECTOR.STRAIGHT)
+for i, (name, below) in enumerate(TREE):
+    x = LEFT + i * step; parent = node(x + 0.03, 2.75, step - 0.14, name, T.ACCENT_1, T.BACKGROUND_1); join(top, 2, parent, 0)
+    for k, label in enumerate(below): child = node(x + 0.2, 3.35 + k * 0.5, step - 0.31, label, T.BACKGROUND_2, T.TEXT_1, False); join(parent, 1, child, 1)
+
+slide = page("UI structure: how to get from screen to screen")
+table(slide, LEFT, 1.1, (2.3, 5.4, 4.633), ("From", "Press OK on", "Opens"), [
+    ("First page", "A video under “Continue watching”; Videos, Films or a playlist", "Player"), ("First page", "Photo frame", "Photo frame show"), ("First page", "Tidy up / Edit first page / Add device / Settings", "The screen with that name"),
+    ("First page", "A USB drive, NAS or computer under “My devices”", "Folder. A computer that wants a password: Sign in, then Folder"), ("First page", "Private (shown once a folder was made private)", "PIN, then Private folders"), ("First page", "Kids mode", "Children’s first page. The first time: Choose folders, then a new PIN"), ("First page", "Return key", "Exit FilmSofa?"),
+    ("Folder", "A folder / a photo / a video", "Folder / Photo / Player (or “Where to start?” if set so in Settings)"), ("Folder", "Slideshow / More", "Photo frame show with this folder / More"), ("Photo", "Down key", "Slideshow options"),
+    ("Player", "Subtitles / Sound / Settings", "The panel with that name. Settings leads to Playback speed and Playlist"), ("Edit first page", "A card / New playlist", "The page of that card / New playlist"), ("Photo frame or playlist page", "Folders to show, then Add a folder, then a device", "Choose folders"),
+    ("Settings", "Kids mode / Private folders / any other line", "Kids mode page / PIN / a panel with choices"), ("Children’s pages", "The clock / For parents", "Clock / PIN, then For parents")], 10.5)
+
+# 3. Use cases
+slide = page("Use cases: what testers need to know")
+text(slide, LEFT, 1.0, WIDE, 0.5, ["FilmSofa plays the viewer’s own videos and photos. It has no catalogue, no server and no user account of its own, so a USB drive is all that is needed for a test."], 12, "Description")
+table(slide, LEFT, 1.6, (3.0, 9.333), ("Feature", "Information"), [
+    ("User login", "None. FilmSofa has no sign-up and no account. “Sign in” asks for the user name and password that the viewer set on their own computer or NAS, and only if that device wants them."),
+    ("Device activation", "None."), ("In-app purchases", "None. The app is free and shows no advertisements."), ("Gaming", "Not a game."), ("Smart View mobile integration", "None. There is no mobile app."), ("Geolocation or IP-restricted access", "None. The app only talks to devices in the same home network and uses no location."),
+    ("To prepare: USB drive", "Format a drive as FAT32, exFAT or NTFS. Copy a folder with three videos (MP4 or MKV) and a folder with some photos (JPEG) onto it. For subtitles put film.srt beside film.mp4."),
+    ("To prepare: computer (optional)", "Share a folder with videos on a Windows or macOS computer, with a user name and password. Connect it to the same network as the TV."),
+    ("To prepare: NAS (optional)", "Turn on the media server (DLNA) of a NAS in the same network. It needs no password.")], 12, first_bold=True)
+CASES = [
+    ("Play a video from a USB drive", ["Plug the drive into the TV. “USB drive” appears under “My devices” on the First page within a few seconds.", "Press OK on “USB drive”. The Folder screen opens.", "Press OK on a folder, then on a video. The Player opens and the video plays.", "Press OK to pause, OK again to go on. Left and Right choose another place, OK jumps there.", "Press Return once to hide the controls, once more to go back to the Folder screen."]),
+    ("Go on with a half-watched video", ["Play a video for a minute, then press Return until the First page is shown.", "The video now stands under “Continue watching” with the time that is left.", "Press OK on it. It goes on from the same place.", "To take it off the row, press OK on “Tidy up” and then on its name. The file itself is not touched."]),
+    ("Connect a computer or NAS", ["On the First page press OK on “Add device”. FilmSofa looks for devices in the home network.", "Press OK on the name of the device. If it is missing, choose “Device not listed?” and type its network address.", "If the Sign in panel appears, enter the user name and password of that computer and press “Connect”.", "The Folder screen shows the shared folders. From now on the device stands under “My devices”."]),
+    ("Choose sound, subtitles and speed", ["While a video plays, press Up or Down. The controls appear.", "Press OK on “Subtitles” or “Sound” and choose a track.", "Press OK on “Settings” for speed, picture shape, subtitle size and subtitle timing.", "Choose “Play all videos this way” to keep the speed, sound and subtitle language for every video."]),
+    ("Look at photos", ["Open a folder with photos from the USB drive. Small pictures appear.", "Press OK on one. It fills the screen; its name and folder show for five seconds.", "Left and Right change the photo. OK starts and stops the slideshow.", "Down opens “Slideshow options”. Return goes back to the folder."]),
+    ("Use the TV as a photo frame", ["On the First page press OK on “Photo frame”. All photos play one after the other.", "Press Return to end it.", "To choose folders, order and time per photo, press OK on “Edit first page” and then on “Photo frame”."]),
+    ("Make a playlist", ["On the First page press OK on “Edit first page”, then on “New playlist”.", "Choose a ready name or “Type a name…”.", "Press OK on a device, then tick folders or videos with OK. Right opens a folder.", "Press OK on “Start” to play it, or Return to finish. The playlist has its own card on the First page."]),
+    ("Let children watch (kids mode)", ["On the First page press OK on “Kids mode”. The first time, tick what children may watch and press “Start kids mode”.", "Choose a 4-digit PIN and enter it twice.", "The children’s first page shows only what was ticked. OK plays or opens it.", "For a time limit, press OK on “For parents”, enter the PIN and choose “Usual time”.", "To end kids mode, press OK on “For parents”, enter the PIN and choose “Leave kids mode”."]),
+    ("Make a folder private", ["Open a folder, press OK on “More” and then on “Make private”. The first time, choose a PIN.", "The folder is gone from all lists.", "On the First page press OK on “Private” and enter the PIN to open it."]),
+    ("Change the language", ["On the First page press OK on “Settings”, then on “Language”.", "Choose “Same as the TV”, 简体中文, English, Français, 日本語 or 한국어. The app changes at once."]),
+]
+for at in range(0, len(CASES), 2):
+    slide = page(f"Use cases {at + 1} and {at + 2}")
+    for x, n, (name, steps) in zip((LEFT, 6.867), (at + 1, at + 2), CASES[at:at + 2]):
+        table(slide, x, 1.2, (0.6, 5.366), (str(n), name), [(str(i), what) for i, what in enumerate(steps, 1)], 14)
+
+# 4. Menus and functions
+screen("First page", "home", "The start of the app. Without half-watched videos the first row is not there.", [("~.brand", "Name", "Not clickable."), ("#home-kids", "Kids mode", "Starts kids mode."), ("#home-private", "Private", "Asks for the PIN and opens the private folders. Only there if a folder was made private."), ("#home-settings", "Settings", "Opens Settings."), ("#recent-0", "Continue watching", "A half-watched video with the time left. Plays it from there."), ("#recent-tidy", "Tidy up", "Takes videos off this row."), ("#home-frame", "Photo frame", "Shows photos one after the other."), ("#home-videos", "Videos", "Plays all or the chosen videos one after the other."), ("#home-list-1", "Playlist", "Plays the viewer’s own playlist."), ("#home-set", "Edit first page", "Opens the page for these cards."), ("#device-removable_sda1", "Devices", "A USB drive, NAS or computer. Opens its folders."), ("#device-add", "Add device", "Looks for devices in the home network.")])
+two("First page, first start and exit", ("First start", "first-start", "Shown as long as there is neither a drive nor a device.", [("#device-add", "Add device", "Looks for devices in the home network."), ("~.hints", "Two ways to start", "Help text, not clickable.")]), ("Exit FilmSofa?", "exit", "Opens with the Return key on the First page. Return closes it again.", [("#exit-0", "Exit", "Ends the app."), ("#exit-1", "Stay", "Back to the First page.")]))
+two("Tidy up, and where to start", ("Tidy up", "tidy", "Opens from the “Continue watching” row.", [("#tidy-all", "Clear all", "Takes all videos off the row."), ("#tidy-0", "A video", "Takes this video off the row. The file is not touched.")]), ("Where to start?", "resume", "Only if “Half-watched videos” in Settings is set to “Ask me each time”.", [("#resume-0", "Continue from …", "Plays from the place where the viewer stopped."), ("#resume-1", "Play from the beginning", "Plays from the start.")]))
+screen("Folder", "folder", "The content of a USB drive, a shared folder or one of their folders.", [("~h1", "Title", "Name of the device or folder. Not clickable."), ("~.status", "Content", "Number of folders, videos and photos. Not clickable."), ("#files-random", "Shuffle", "Plays the videos in here in random order."), ("#files-slides", "Slideshow", "Shows the photos in here one after the other. Only if there may be photos."), ("#files-more", "More", "Opens the More panel."), ("#file-0", "Folder", "Opens the folder."), ("#file-4", "Video", "Plays the video. Its length and the place where the viewer stopped show at the right once known.")])
+screen("Folder with covers", "covers", "On a NAS whose media server has pictures, videos are shown with covers.", [("#files-random", "Shuffle", "Plays the videos in here in random order."), ("#files-order", "Sorted by name / Newest first", "Changes the order."), ("#files-more", "More", "Opens the More panel."), ("#file-0", "Watched video", "Shows where the viewer stopped. Plays it."), ("#file-1", "Video", "Title, length and quality. Plays it.")])
+two("Folder, More and Sign in", ("More", "folder-more", "Which lines are there depends on the folder. “Add to photo frame” comes with photos.", [("#files-more-0", "Add to a playlist", "Puts the folder into a playlist."), ("#files-more-1", "Make private", "Hides the folder behind the PIN."), ("#files-more-2", "Refresh", "Reads the folder again.")]), ("Sign in", "sign-in", "Only for a computer or NAS that wants a password.", [("#sign-in-user", "User name", "Opens the TV keyboard."), ("#sign-in-password", "Password", "Opens the TV keyboard."), ("#sign-in-remember", "Remember sign-in", "On: kept encrypted on this TV. Off: forgotten when the app closes."), ("#sign-in-connect", "Connect", "Signs in and opens the folders.")]))
+screen("Photos", "photos", "A folder with photos.", [("~h1", "Title", "Name of the folder. Not clickable."), ("~.status", "Content", "Number of photos. Not clickable."), ("#files-slides", "Slideshow", "Shows the photos one after the other."), ("#files-more", "More", "Opens the More panel."), ("#file-0", "Photo", "Shows the photo on the whole screen.")])
+two("Photo", ("Photo", "photo", "Left and Right change it, OK starts and stops the slideshow, Down opens the options.", [("~.photo-name", "Name", "Not clickable. Hidden after five seconds."), ("~.photo-facts", "Date, folder, number", "Not clickable. Hidden after five seconds."), ("~.photo-hint", "Help", "Which keys do what. Not clickable.")]), ("Slideshow options", "photo-options", "Each line opens a list of choices.", [("#photo-options-0", "Time per photo", "5 seconds to 30 minutes."), ("#photo-options-1", "Photo size", "Whole photo or fill the screen."), ("#photo-options-2", "Text on the picture", "Clock, date and folder, both or none.")]))
+two("Photo frame", ("Photo frame show", "show", "Same keys as for a photo. The screen saver stays off while it runs.", [("~.photo-clock", "Clock", "Not clickable."), ("~.photo-about", "Date taken and folder", "Not clickable.")]), ("Folders to show", "folders", "Opens from the page of the photo frame, films or a playlist.", [("#frame-places-0", "Add a folder", "Opens the list of devices."), ("#frame-places-1", "A chosen folder", "Takes it off the list. The files are not touched.")]))
+screen("Player", "player", "The controls hide after five seconds. With hidden controls: OK pauses, Left and Right jump, Up and Down show the controls.", [("~.tv-player-title", "Title", "Not clickable."), ("~.tv-player-badge", "Number", "Which video of how many. Not clickable."), ("#player-timeline", "Position", "Left and Right choose a place, 10 seconds a step and more when held. OK jumps there."), ("~.tv-player-time", "Time", "Place and length. Not clickable."), ("#nas-previous", "Previous", "Plays the previous video."), ("#nas-toggle", "Pause / Play", "Stops the video and goes on."), ("#nas-next", "Next", "Plays the next video."), ("#nas-subtitles", "Subtitles", "Opens the list of subtitles."), ("#nas-audio", "Sound", "Opens the list of sound tracks."), ("#player-more", "Settings", "Opens the player’s settings.")])
+two("Player, subtitles and sound", ("Subtitles", "player-subtitles", "Subtitles inside the video or in a file beside it.", [("#nas-track-off", "No subtitles", "Turns subtitles off."), ("#nas-track-0", "A track", "Shows these subtitles.")]), ("Sound", "player-sound", "The sound tracks of the video.", [("#nas-track-0", "A track", "Language and kind. The tick marks the one that plays. Changes to it.")]))
+screen("Player settings", "player-settings", "Opens with “Settings” in the Player. The video goes on.", [("#nas-rate", "Speed", "Opens the list of speeds."), ("#nas-picture", "Picture", "Original shape or fill the screen."), ("#nas-caption-size", "Subtitle size", "Small, medium or large."), ("#nas-subtitle-shift", "Subtitle timing", "Left and Right move the subtitles in time. OK sets them back."), ("#nas-automatic", "Play the next video", "On or off."), ("#nas-keep", "Play all videos this way", "Keeps speed, sound and subtitle language for every video. “This is how all videos play”: it is so already."), ("#nas-restart", "Play from the beginning", "Starts the video again."), ("#nas-playlist", "Playlist", "Opens the list of videos.")])
+two("Player, speed and playlist", ("Playback speed", "player-speed", "0.5× to 2×. The tick marks the speed now.", [("~h2", "Title", "Not clickable."), ("#vod-rate-0_5", "A speed", "Plays at this speed."), ("#vod-rate-1", "The speed now", "Marked with a tick.")]), ("Playlist", "player-list", "The videos of the folder or playlist.", [("~h2", "Place in the list", "Not clickable."), ("#nas-play-0", "Video now", "Marked with a tick."), ("#nas-play-1", "Another video", "Plays it.")]))
+screen("Edit first page", "cards", "What the cards under “Play one after the other” play, and which are shown.", [("~h1", "Title", "Not clickable."), ("~.status", "Help", "Not clickable."), ("#card-photos", "Photo frame", "Opens its page."), ("#card-videos", "Videos", "Opens its page."), ("#card-films", "Films", "Opens its page. “Hidden”: not on the First page."), ("#card-list-1", "A playlist", "Opens its page."), ("#list-add", "New playlist", "Opens the list of names.")])
+screen("Photo frame page", "frame", "Videos and Films have the same page with fewer lines. “Place on the first page” follows below the last line and moves the card.", [("#frame-start", "Start", "Starts the photo frame."), ("#frame-places", "Folders to show", "Opens the list of chosen folders."), ("#frame-kinds", "What to show", "Photos, videos or both."), ("#frame-order", "Order", "Shuffle everything, random folders, or by name."), ("#frame-seconds", "Time per photo", "5 seconds to 30 minutes."), ("#frame-fit", "Photo size", "Whole photo or fill the screen."), ("#frame-words", "Text on the picture", "Clock, date and folder, both or none."), ("#frame-shown", "Show on the first page", "On or off.")])
+screen("Playlist page", "list", "Opens from Edit first page.", [("~h1", "Title", "Name of the playlist. Not clickable."), ("#frame-start", "Start", "Plays the playlist."), ("#frame-places", "Folders to show", "Opens the list of chosen folders and videos."), ("#frame-order", "Order", "Shuffle, or by name without those already watched."), ("#frame-name", "Playlist name", "Opens the field for the name."), ("#frame-shown", "Show on the first page", "On or off."), ("#frame-at", "Place on the first page", "Moves the card."), ("#frame-delete", "Delete the playlist", "Asks first. The video files are not touched.")])
+two("Playlist, new and name", ("New playlist", "new-list", "Ready names, because typing with a remote is slow.", [("#list-new-0", "A ready name", "Makes the playlist and asks for its folders."), ("#list-new-4", "Type a name…", "Opens the field for the name.")]), ("Playlist name", "list-name", "", [("#list-name", "Name", "Opens the TV keyboard."), ("#list-save", "Save", "Keeps the name.")]))
+two("Choose folders", ("Add a folder", "pick-device", "Opens from “Folders to show”.", [("#frame-device-0", "USB drive", "Opens Choose folders for it."), ("#frame-device-1", "Another device", "Opens Choose folders for it.")]), ("Choose folders", "pick", "OK ticks, Right opens a folder, Return when done.", [("#pick-start", "Start", "Plays what is ticked."), ("#pick-whole", "Everything", "Ticks the whole device or folder."), ("#pick-0", "A folder", "Ticks it. Right opens it."), ("#pick-4", "A video", "Ticks it.")]))
+two("Add device", ("Add device", "add", "Lists the devices found in the home network.", [("~.status", "Help", "How far the search is, then “Choose a device”. Not clickable."), ("#add-found-0", "A device", "Adds it and opens its folders."), ("#add-again", "Search again", "Looks once more."), ("#add-missing", "Device not listed?", "Opens the field for an address.")]), ("Device not listed?", "address", "For a device that the search does not find.", [("#manual-address", "Address", "Opens the TV keyboard."), ("#manual-connect", "Connect", "Adds the device and opens its folders.")]))
+screen("Settings", "settings", "“About” with the version number follows below the last line.", [("#settings-language", "Language", "Opens the list of languages."), ("#settings-resume", "Half-watched videos", "Continue, ask, start again, or do not remember."), ("#settings-rate", "Playback speed", "How every video starts."), ("#settings-sound", "Sound language", "How every video starts."), ("#settings-subtitles", "Subtitle language", "How every video starts, or no subtitles."), ("#settings-kids", "Kids mode", "Opens the Kids mode page."), ("#settings-private", "Private folders", "Asks for the PIN and opens them."), ("#settings-clear", "Clear watch history", "Asks first."), ("#settings-devices", "Manage devices", "Opens the list of devices.")])
+two("Settings, choices and history", ("Choice panel", "settings-resume", "Language, speed, sound and subtitle language have the same panel.", [("#resume-mode-0", "The choice now", "Marked with a tick."), ("#resume-mode-1", "Another choice", "Takes it and closes the panel.")]), ("Clear watch history", "settings-clear", "", [("#clear-0", "Cancel", "Changes nothing."), ("#clear-1", "Clear", "Removes the saved places. The video files are not touched.")]))
+two("Settings, devices and about", ("Manage devices", "settings-devices", "", [("#manage-0", "A device", "Asks whether to remove it. Its files are not touched.")]), ("About", "settings-about", "Version, privacy in short, and where the source code is.", [("~h2", "Version", "Not clickable."), ("#about-0", "Back", "Closes the panel.")]))
+two("Private folders", ("PIN", "pin", "Chosen the first time and entered twice. Later the same keys ask for it.", [("~.pin-dots", "Digits entered", "Not clickable."), ("#pin-1", "Digits", "Enter the PIN."), ("#pin-delete", "Delete", "Takes back the last digit.")]), ("Private folders", "private", "Opens after the PIN.", [("#private-0", "A private folder", "Opens it."), ("#private-edit", "Add a folder", "Opens the list of devices, then Choose folders."), ("#private-pin", "Change the PIN", "Asks for a new one twice.")]))
+screen("Kids mode page", "kids-set", "Opens from Settings.", [("~h1", "Title", "Not clickable."), ("~.status", "Help", "Not clickable."), ("#frame-start", "Start kids mode", "Opens the children’s first page."), ("#frame-places", "Choose what may be watched", "Opens the list of chosen folders and videos."), ("#frame-pin", "PIN to leave", "Chooses a new PIN."), ("#frame-minutes", "Usual time", "No limit, or 15 minutes to 2 hours a day."), ("#frame-order", "Order", "For the button that picks a video.")])
+screen("Children’s first page", "kids", "Only what was ticked is here. Settings, devices and all other folders are out of reach.", [("#kids-pick", "Let me pick for you", "Plays a video from what was ticked."), ("#kids-clock", "Clock", "Shows how much time is left. Only with a time limit."), ("#kids-leave", "For parents", "Asks for the PIN, then opens For parents."), ("#kids-0", "A folder or video", "Opens or plays it.")])
+two("Children’s folder and clock", ("Children’s folder", "kids-folder", "The player for children has only Previous, Pause and Next.", [("#kids-back", "Back", "To the children’s first page."), ("#files-random", "Let me pick for you", "Plays a video from this folder."), ("#kids-clock", "Clock", "Shows how much time is left."), ("#file-0", "A folder or video", "Opens or plays it.")]), ("Clock", "kids-clock", "Comes when a time begins, leaves after seven seconds, and opens from the small clock.", [("#kids-clock-big", "Clock", "The yellow part is the time left. Closes the clock."), ("~.kids-until", "Time left in words", "Not clickable.")]))
+two("Kids mode, for parents", ("For parents", "kids-parents", "Opens after the PIN.", [("#kids-more-0", "How long this time", "A time from now, only this once."), ("#kids-more-1", "Usual time", "The limit for every day."), ("#kids-more-2", "Choose what may be watched", "Opens the chosen folders."), ("#kids-more-3", "Back", "Back to the children’s page."), ("#kids-more-4", "Leave kids mode", "Opens the First page.")]), ("Usual time", "kids-minutes", "Counts only while a video plays. A video that is nearly over still ends.", [("#kids-minutes-0", "The choice now", "Marked with a tick."), ("#kids-minutes-1", "Another time", "Takes it.")]))
+two("Kids mode, end", ("Time for a rest", "kids-rest", "When the time is up, nothing plays until the next day or until the PIN is entered.", [("~h1", "Message", "Not clickable."), ("#kids-leave", "For parents", "Asks for the PIN, then opens For parents.")]), ("Leave the app?", "kids-exit", "The Return key on the children’s first page. Pictures for those who cannot read.", [("#exit-1", "Stay", "Back to the children’s page."), ("#exit-0", "Exit", "Ends the app. Next time it starts in kids mode again.")]))
+
+# 5. Remote control keys
+slide = page("Remote control keys"); text(slide, LEFT, 1.0, WIDE, 0.5, ["Return and Exit are not changed: Return goes to the previous screen, and on the First page asks whether to leave the app. Exit belongs to the TV. Volume, channel and color keys are not used."], 12, "Description")
+table(slide, LEFT, 1.65, (2.6, 4.6, 5.133), ("Key", "While a video plays", "While photos are shown"), [("Up, Down", "Show the controls, then move between them", "Up shows the name of the photo. Down opens Slideshow options"), ("Left, Right", "Choose another place: 10 seconds a step, more when held. OK jumps there, Return cancels", "Previous and next photo"), ("OK", "Pauses and goes on, or runs the marked button", "Starts and stops the slideshow"), ("Play/Pause, Play, Pause", "Goes on or pauses", "Starts and stops the slideshow"), ("Rewind, Fast forward", "Chooses an earlier or later place", "Previous and next photo"), ("Stop", "Ends the video", "Closes the photo"), ("Return", "Hides the controls, then ends the video", "Back to the folder or page before")], 12, first_bold=True)
+text(slide, LEFT, 6.3, WIDE, 0.6, ["On all other screens the arrow keys move the mark, OK opens or changes the marked line, and Return goes back. Every control has a name for Voice Guide."], 12, "Other screens")
+
+# 6. Language options
+slide = page("Language options"); text(slide, LEFT, 1.0, WIDE, 0.5, ["FilmSofa speaks five languages. It starts in the language of the TV, and in English if the TV is set to another one."], 12, "Description"); picture(slide, "settings-language", LEFT, 1.6, 7.0, ["#language-0", "#language-1", "#language-2", "#language-3", "#language-4", "#language-5"])
+table(slide, 7.75, 1.6, (0.45, 1.7, 2.93), HEAD, [("1", "Same as the TV", "Follows the language set on the TV."), ("2", "简体中文", "Simplified Chinese"), ("3", "English", "English"), ("4", "Français", "French"), ("5", "日本語", "Japanese"), ("6", "한국어", "Korean")]); text(slide, 7.75, 4.5, 5.08, 1.2, ["**To change it:** First page, Settings, Language. The app changes at once and keeps the choice."], 12, "How to change")
+
+used = {s.name.split(" ", 1)[1] for slide in prs.slides for s in slide.shapes if s.name.startswith("Screenshot ")}; left = {p.stem for p in shots.glob("*.png")} - used - {"settings-end"}; assert not left, f"screens without a slide: {left}"
+out = root / "docs/store/ui-description.pptx"; prs.save(out); print(f"{len(prs.slides)} slides, {out.stat().st_size // 1000} kB → {out.relative_to(root)}")

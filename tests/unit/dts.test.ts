@@ -9,11 +9,12 @@ import { children, matroskaTracks } from '../../src/media/matroska-tracks.ts';
 import { relay, type ShareReader } from '../../src/media/share-relay.ts';
 type Encoder = DtsModule & Ac3Module;
 type Ac3Decoder = Encoder & { _init_decoder(codec: number): number; _send_decode_packet(d: number, pts: bigint): number; _receive_decoded_frame(d: number): number };
-async function load<T>(name: string): Promise<T> {
-  const made = await build({ entryPoints: [`node_modules/@mediabunny/${name}/dist/modules/build/${name}.js`], bundle: true, write: false, format: 'esm', platform: 'neutral', plugins: [audioModules] });
+async function load<T>(path: string): Promise<T> {
+  const made = await build({ entryPoints: [path], bundle: true, write: false, format: 'esm', platform: 'neutral', plugins: [audioModules] });
   return ((await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0]!.contents).toString('base64')}`)) as { default(): Promise<T> }).default();
 }
-const dts = await load<Encoder>('dts'), ac3 = await load<Ac3Decoder>('ac3');
+// `core` is the decoder in the app; `dts` is FFmpeg's whole DTS part, which makes the test sounds.
+const core = await load<DtsModule>('vendor/dts-core/dts-core.js'), [dts, ac3] = await Promise.all([load<Encoder>('node_modules/@mediabunny/dts/dist/modules/build/dts.js'), load<Ac3Decoder>('node_modules/@mediabunny/ac3/dist/modules/build/ac3.js')]);
 const TONES = [300, 500, 700, 60, 1100, 1300], SPEAKERS = { 2: ['L', 'R'], 6: ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'] };
 /** DTS frames with another tone in each channel. */
 function tones(count: number, channels: 2 | 6, bitrate: number): Uint8Array[] {
@@ -67,7 +68,7 @@ const surround = tones(seconds * 94, 6, 1509000);
 test('every way of writing DTS blocks becomes AC-3 of the same length, at the right times, with every channel in its place', async () => {
   assert.deepEqual(dtsCore(surround[0]!)!.speakers, SPEAKERS[6]);
   for (const style of ['single', 'group', 'fixed', 'xiph', 'ebml'] as const) {
-    const file = film(surround, style), plan = (await planDts(reader(file), file.length))!, sound = new DtsSound(dts, ac3, 6, 448), out = await whole(file, plan, async (_track, frames) => sound.convert(frames));
+    const file = film(surround, style), plan = (await planDts(reader(file), file.length))!, sound = new DtsSound(core, ac3, 6, 448), out = await whole(file, plan, async (_track, frames) => sound.convert(frames));
     assert.deepEqual(plan.tracks, [{ number: 2, firstMs: 0, channels: 6, kbps: 448 }]); assert.equal(out.length, file.length); assert.deepEqual(matroskaTracks(out).map(t => t.codec), ['A_AC3', 'S_TEXT/UTF8']);
     for (const s of children(out, 0, out.length)) if (s.id === 0x18538067) for (const c of children(out, s.at, s.end)) if (c.id === 0x1f43b675) for (const x of children(out, c.at, c.end)) assert.ok([0xe7, 0xa3, 0xec].includes(x.id));
     const before = blocks(file).filter(b => b.track === 1), after = blocks(out), pictures = after.filter(b => b.track === 1), audio = after.filter(b => b.track === 2);
@@ -84,8 +85,8 @@ test('a film without DTS, with another rate or with packed frames is left alone'
 test('a low-rate track becomes stereo that cannot clip; a damaged frame is silent and the next ones go on', async () => {
   const low = tones(12, 6, 754500), file = film(low, 'single'), plan = (await planDts(reader(file), file.length))!; assert.equal(plan.tracks[0]!.channels, 2); assert.ok(plan.tracks[0]!.kbps * 4 <= low[0]!.length);
   for (const out of [0, 1]) assert.ok(mix(SPEAKERS[6] as never, 2).reduce((sum, g) => sum + g[out]!, 0) <= 1.0001);
-  const sound = new DtsSound(dts, ac3, 2, plan.tracks[0]!.kbps), made = sound.convert(low.map((bytes, index) => ({ index, bytes: index === 4 ? new Uint8Array(0) : bytes }))); assert.deepEqual(made.map(x => x.length), Array(4).fill(plan.tracks[0]!.kbps * 4));
-  assert.deepEqual(heard(new DtsSound(dts, ac3, 2, 320).convert(tones(150, 2, 1509000).map((bytes, index) => ({ index, bytes }))), 2), TONES.slice(0, 2));
+  const sound = new DtsSound(core, ac3, 2, plan.tracks[0]!.kbps), made = sound.convert(low.map((bytes, index) => ({ index, bytes: index === 4 ? new Uint8Array(0) : bytes }))); assert.deepEqual(made.map(x => x.length), Array(4).fill(plan.tracks[0]!.kbps * 4));
+  assert.deepEqual(heard(new DtsSound(core, ac3, 2, 320).convert(tones(150, 2, 1509000).map((bytes, index) => ({ index, bytes }))), 2), TONES.slice(0, 2));
 });
 test('the relay answers from any position with the bytes of the same exchanged film', async () => {
   const fake: DtsConvert = async (track, frames) => frames.filter(f => f.index % 3 === 2).map(f => new Uint8Array(track.kbps * 4).fill(f.index % 256));
@@ -107,14 +108,14 @@ test('when the sound Worker breaks, the film goes on in silence with every pictu
   assert.deepEqual(after.filter(b => b.track === 1), blocks(file).filter(b => b.track === 1)); const heardUntil = after.filter(b => b.track === 2).length; assert.ok(heardUntil >= 20 && heardUntil <= 26, `${heardUntil}`);
 });
 test('three Workers sound like one: the joins between their runs cannot be heard', async () => {
-  const port = () => { const mine = new DtsSound(dts, ac3, 6, 448), worker = { onmessage: null, onerror: null, terminate() {}, postMessage(m: { id: number; frames: never }) { const sounds = mine.convert(m.frames); queueMicrotask(() => (worker.onmessage as unknown as (e: object) => void)({ data: { id: m.id, sounds } })); } }; return new SoundPort(worker); };
-  const track = { number: 2, firstMs: 0, channels: 6 as const, kbps: 448 }, frames = surround.map((bytes, index) => ({ index, bytes })), one = new DtsSound(dts, ac3, 6, 448).convert(frames), pool = new SoundPool([port(), port(), port()]), three: Uint8Array[] = [];
+  const port = () => { const mine = new DtsSound(core, ac3, 6, 448), worker = { onmessage: null, onerror: null, terminate() {}, postMessage(m: { id: number; frames: never }) { const sounds = mine.convert(m.frames); queueMicrotask(() => (worker.onmessage as unknown as (e: object) => void)({ data: { id: m.id, sounds } })); } }; return new SoundPort(worker); };
+  const track = { number: 2, firstMs: 0, channels: 6 as const, kbps: 448 }, frames = surround.map((bytes, index) => ({ index, bytes })), one = new DtsSound(core, ac3, 6, 448).convert(frames), pool = new SoundPool([port(), port(), port()]), three: Uint8Array[] = [];
   for (let at = 0; at < frames.length; at += 5) three.push(...await pool.convert(track, frames.slice(at, at + 5))); assert.equal(three.length, one.length); assert.deepEqual(heard(three, 6), TONES);
   const planes = (list: Uint8Array[]) => { const d = ac3._init_decoder(0), out: number[] = []; for (const f of list) { ac3.HEAPU8.set(f, ac3._configure_decode_packet(d, f.length)); ac3._send_decode_packet(d, 0n); ac3._receive_decoded_frame(d); out.push(...new Float32Array(ac3.HEAPU8.buffer, ac3._get_decoded_plane_ptr(d, 0), 1536)); } return out; };
   const a = planes(one), b = planes(three); let worst = 0; for (let i = 3072; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i]! - b[i]!)); assert.ok(worst < 0.003, `largest difference ${worst}`); // the tone itself is 0.3
 });
 test('what was converted once is not converted again after a jump or a speed change, and the seam cannot be heard', async () => {
-  let sent = 0; const port = () => { const mine = new DtsSound(dts, ac3, 6, 448), worker = { onmessage: null, onerror: null, terminate() {}, postMessage(m: { id: number; frames: { index: number }[] }) { sent += m.frames.length; const sounds = mine.convert(m.frames as never); queueMicrotask(() => (worker.onmessage as unknown as (e: object) => void)({ data: { id: m.id, sounds } })); } }; return new SoundPort(worker); };
+  let sent = 0; const port = () => { const mine = new DtsSound(core, ac3, 6, 448), worker = { onmessage: null, onerror: null, terminate() {}, postMessage(m: { id: number; frames: { index: number }[] }) { sent += m.frames.length; const sounds = mine.convert(m.frames as never); queueMicrotask(() => (worker.onmessage as unknown as (e: object) => void)({ data: { id: m.id, sounds } })); } }; return new SoundPort(worker); };
   const track = { number: 2, firstMs: 0, channels: 6 as const, kbps: 448 }, frames = surround.map((bytes, index) => ({ index, bytes })), pool = new SoundPool([port(), port(), port()]);
   const run = async (from: number, to: number) => { sent = 0; const out: Uint8Array[] = []; for (let at = from; at < to; at++) out.push(...await pool.convert(track, frames.slice(at, at + 1))); return out; };
   const half = await run(0, 180), whole = await run(0, frames.length); assert.ok(sent < (frames.length - 180) * 1.3 + 12, `sent ${sent}`); assert.equal(whole.length, Math.floor(frames.length / 3)); assert.deepEqual(whole.slice(1, 59), half.slice(1, 59));
@@ -127,9 +128,16 @@ test('what was converted once is not converted again after a jump or a speed cha
   const through: Uint8Array[] = []; for (const f of frames.slice(0, 180)) through.push(...await jump.convert(track, [f])); const c = planes(through); worst = 0; for (let i = 3072; i < c.length; i++) worst = Math.max(worst, Math.abs(a[i]! - c[i]!)); assert.ok(worst < 0.003, `after a jump ${worst}`);
 });
 test('only the original DTS core reaches the decoder: later extensions are cut off and switched off', () => {
-  const seen: Uint8Array[] = [], spy = { ...dts, get HEAPU8() { return dts.HEAPU8; }, _configure_decode_packet: (d: number, size: number) => { const at = dts._configure_decode_packet(d, size); spyAt = [at, size]; return at; }, _decode_packet: (d: number, pts: bigint) => { seen.push(dts.HEAPU8.slice(spyAt[0], spyAt[0]! + spyAt[1]!)); return dts._decode_packet(d, pts); } } as DtsModule; let spyAt: number[] = [0, 0];
+  const seen: Uint8Array[] = [], spy = { ...core, get HEAPU8() { return core.HEAPU8; }, _configure_decode_packet: (d: number, size: number) => { const at = core._configure_decode_packet(d, size); spyAt = [at, size]; return at; }, _decode_packet: (d: number, pts: bigint) => { seen.push(core.HEAPU8.slice(spyAt[0], spyAt[0]! + spyAt[1]!)); return core._decode_packet(d, pts); } } as DtsModule; let spyAt: number[] = [0, 0];
   // As in a DTS-HD file: the core says that it carries an extension, and a lossless part (64 58 20 25) follows it.
-  const frames = surround.slice(0, 9).map((core, index) => { const bytes = new Uint8Array(core.length + 64); bytes.set(core); bytes[10]! |= 0x10; bytes.set([0x64, 0x58, 0x20, 0x25], core.length); return { index, bytes }; });
+  const frames = surround.slice(0, 9).map((frame, index) => { const bytes = new Uint8Array(frame.length + 64); bytes.set(frame); bytes[10]! |= 0x10; bytes.set([0x64, 0x58, 0x20, 0x25], frame.length); return { index, bytes }; });
   assert.equal(new DtsSound(spy, ac3, 6, 448).convert(frames).length, 3); assert.equal(seen.length, 9);
   seen.forEach((bytes, i) => { assert.equal(bytes.length, surround[i]!.length); assert.equal(bytes[10]! & 0x10, 0); assert.equal(Buffer.from(bytes).includes(Buffer.from([0x64, 0x58, 0x20, 0x25])), false); });
+});
+test('the decoder in the app has no code for the later extensions and sounds the same without it', () => {
+  // FFmpeg names each part in its error messages, and those are in the module's memory once it is loaded.
+  const has = (module: DtsModule, word: string) => Buffer.from(module.HEAPU8.buffer).includes(word);
+  for (const word of ['XCH', 'XXCH', 'X96', 'XBR', 'XLL', 'LBR', 'EXSS']) { assert.ok(has(dts, word), `${word} is no longer a good sign`); assert.ok(!has(core, word), `${word} is still there`); }
+  assert.ok(has(core, 'Invalid core frame size')); assert.equal((core as Partial<Encoder>)._init_encoder, undefined);
+  for (const [channels, frames] of [[6, surround], [2, tones(90, 2, 754500)]] as const) { const list = frames.map((bytes, index) => ({ index, bytes })); assert.deepEqual(new DtsSound(core, ac3, channels, 448).convert(list), new DtsSound(dts, ac3, channels, 448).convert(list)); }
 });

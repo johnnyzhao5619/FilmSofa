@@ -1,4 +1,4 @@
-import dts from '../../node_modules/@mediabunny/dts/dist/modules/build/dts.js';
+import dts from '../../vendor/dts-core/dts-core.js';
 import ac3 from '../../node_modules/@mediabunny/ac3/dist/modules/build/ac3.js';
 import { DtsSound, type Ac3Module, type DtsModule, type SoundAnswer, type SoundRequest } from '../media/dts-sound.ts';
 /** turns DTS into AC-3, apart from the network Worker so that neither waits for the other. */

@@ -1,5 +1,5 @@
 import { dtsCore, type DtsConvert, type DtsFrame, type DtsTrack, type Speaker } from './dts-matroska.ts';
-/** The functions this app uses of @mediabunny/dts and @mediabunny/ac3 (FFmpeg as WASM). */
+/** The functions this app uses of vendor/dts-core and @mediabunny/ac3 (FFmpeg as WASM). */
 export interface DtsModule { HEAPU8: Uint8Array; _init_decoder(): number; _configure_decode_packet(decoder: number, size: number): number; _decode_packet(decoder: number, pts: bigint): number; _get_decoded_format(decoder: number): number; _get_decoded_channels(decoder: number): number; _get_decoded_sample_count(decoder: number): number; _get_decoded_plane_ptr(decoder: number, channel: number): number; _flush_decoder(decoder: number): void }
 export interface Ac3Module { HEAPU8: Uint8Array; _init_encoder(codec: number, channels: number, rate: number, bitrate: number): number; _get_encode_input_ptr(encoder: number, bytes: number): number; _encode_frame(encoder: number, pts: bigint): number; _get_encoded_data(encoder: number): number; _close_encoder(encoder: number): void }
 const SAMPLES = 512, FLOAT_PLANES = 8, HALF = Math.SQRT1_2, OUT: readonly Speaker[] = ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'];

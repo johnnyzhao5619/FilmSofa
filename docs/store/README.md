@@ -38,7 +38,7 @@ FilmSofa contains no films or channels. It only reads your files, collects no da
 | File | Size |
 | --- | --- |
 | `icon-512x423.png` | 512 × 423 |
-| `logo-1920x1080.png` (transparent) and `background-1920x1080.png` | 1920 × 1080 |
+| `logo-1920x1080.png` (transparent) and `background-1920x1080.jpg` (behind the logo, and again as the background of the detail page) | 1920 × 1080, under 300 kB each |
 | `screenshot-1-home.jpg` to `screenshot-4-kids.jpg` | 1920 × 1080, under 500 kB each |
 
 ## How to test without a NAS
@@ -55,6 +55,17 @@ FilmSofa contains no films or channels. It only reads your files, collects no da
 With a computer: share a folder, connect the computer to the same network as the TV, and choose "Add device". FilmSofa asks for the user name and password only if the computer wants them.
 
 ## Interface description
+
+`ui-description.pptx` is the "Application UI Description" Samsung asks for with every submission and every update: structure, use cases, and every screen with numbered controls. For a new version of the app, add a row to `REVISIONS` in `tools/ui-description.py`, then:
+
+```bash
+SHOTS=1 npx playwright test shots -g "interface document"
+python3 tools/ui-description.py   # needs: pip install python-pptx==1.0.2
+```
+
+It follows the parts Samsung lists, but it is not in Samsung's own template file, which can only be downloaded with a Samsung Account. Move the slides into that template before submitting. The picture behind the player is a drawing here too.
+
+In short:
 
 | Page | What is there | OK | Back |
 | --- | --- | --- | --- |

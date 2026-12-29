@@ -61,15 +61,15 @@ export async function mediaServer(page: Page, state: { down: boolean; base?: str
     const url = route.request().url(), headers = { 'Access-Control-Allow-Origin': '*' }, base = state.base ?? BASE; asked.push(url); if (state.down || !url.startsWith(base)) return route.abort();
     if (/MediaItems.*jpg$/.test(url)) return route.fulfill({ headers, contentType: 'image/jpeg', body: Buffer.from(photo(1, '2024:05:03 18:20:00', url.includes('p1'))) });
     if (url.endsWith('.jpg')) { const hue = [...url].reduce((n, c) => n + c.charCodeAt(0) * 7, 0) % 360; return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${hue} 35% 38%)"/><circle cx="240" cy="60" r="34" fill="hsl(${hue} 50% 70%)"/><path d="M0 180 110 80 200 180ZM140 180 230 110 320 180Z" fill="hsl(${hue} 40% 22%)"/></svg>` }); }
-    if (url.endsWith('/rootDesc.xml')) return route.fulfill({ headers, contentType: 'text/xml', body: '<root><device><friendlyName>客厅 NAS</friendlyName><UDN>uuid:1b2c-sample</UDN><service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/ctl/ContentDir</controlURL></service></device></root>' });
+    if (url.endsWith('/rootDesc.xml')) return route.fulfill({ headers, contentType: 'text/xml', body: `<root><device><friendlyName>${english ? 'Home NAS' : '客厅 NAS'}</friendlyName><UDN>uuid:1b2c-sample</UDN><service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/ctl/ContentDir</controlURL></service></device></root>` });
     const rows = (english ? englishShelves : shelves)[/<ObjectID>([^<]*)</.exec(route.request().postData() ?? '')?.[1] ?? ''] ?? []; return route.fulfill({ headers, contentType: 'text/xml', body: `<Result>${esc(`<DIDL-Lite>${rows.join('').split(BASE).join(base)}</DIDL-Lite>`)}</Result><NumberReturned>${rows.length}</NumberReturned><TotalMatches>${rows.length}</TotalMatches>` });
   }); return asked;
 }
 /** Shared folders on a computer that wants a name and a password. The real worker is tested on its own against a real server. */
-export async function sharedFolders(page: Page): Promise<void> {
+export async function sharedFolders(page: Page, pc = '书房电脑'): Promise<void> {
   await page.route('**/nas-share-worker.js', route => route.fulfill({ contentType: 'text/javascript', body: `
     let signed = false; const folders = { '': [{ name: 'SampleDisk', folder: true }], SampleDisk: [{ name: '影片', folder: true }], 'SampleDisk/影片': [{ name: '影片 1.mkv', folder: false }, { name: '影片 2.mkv', folder: false }] };
     onmessage = ({ data }) => { if (data.ask) return; const reply = (value, issue) => postMessage({ id: data.id, value, issue });
-      if (data.kind === 'find') reply([{ host: '192.168.1.30', name: '书房电脑' }]); else if (data.kind === 'connect') { signed = data.login?.user === 'viewer' && data.login.password === 'secret'; reply('书房电脑', signed ? undefined : 'signin'); }
+      if (data.kind === 'find') reply([{ host: '192.168.1.30', name: '${pc}' }]); else if (data.kind === 'connect') { signed = data.login?.user === 'viewer' && data.login.password === 'secret'; reply('${pc}', signed ? undefined : 'signin'); }
       else if (data.kind === 'list') reply(folders[data.path], folders[data.path] ? undefined : 'missing'); else if (data.kind === 'play') reply('http://127.0.0.1:40340/' + 'a'.repeat(32) + '/video.mkv'); else if (data.kind === 'stop') reply(null); else reply(undefined, 'network'); };` }));
 }

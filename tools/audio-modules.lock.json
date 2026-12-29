@@ -11,6 +11,14 @@
       "ffmpegCommit": "60a2818f76dcd1fee3155b1791304af104a0fc1b"
     },
     {
+      "name": "vendor/dts-core",
+      "source": "https://github.com/FFmpeg/FFmpeg",
+      "runtime": "dts-core.js",
+      "runtimeSha256": "0dccd1355e2e0e5e27397ed4542d0a507bef3309b416502975c1a2787d0c35aa",
+      "wasmSha256": "8063dca125ffb226bc8340c4b419478598246cba950d2d28c8dc34242ae7ebb7",
+      "ffmpegCommit": "60a2818f76dcd1fee3155b1791304af104a0fc1b"
+    },
+    {
       "name": "@mediabunny/ac3",
       "version": "1.66.8",
       "source": "https://github.com/Vanilagy/mediabunny",

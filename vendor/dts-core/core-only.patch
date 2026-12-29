@@ -1,0 +1,351 @@
+FFmpeg commit 60a2818f76dcd1fee3155b1791304af104a0fc1b, changed for FilmSofa on 2026-12-28. LGPL-2.1-or-later, like the files it changes.
+--- a/libavcodec/dca.h
++++ b/libavcodec/dca.h
+@@ -35,6 +35,9 @@
+ 
+ #define DCA_CORE_FRAME_HEADER_SIZE      18
+ 
++/// 1: only the DTS core is built; the compiler drops all code for the extensions (XCH, XXCH, X96, XBR, XLL, LBR)
++#define DCA_CORE_ONLY 1
++
+ enum DCAParseError {
+     DCA_PARSE_ERROR_SYNC_WORD       = -1,
+     DCA_PARSE_ERROR_DEFICIT_SAMPLES = -2,
+--- a/libavcodec/dca_core.c
++++ b/libavcodec/dca_core.c
+@@ -32,6 +32,8 @@
+ #include "arm/dca.h"
+ #endif
+ 
++#define ext_audio_mask(s) (DCA_CORE_ONLY ? 0 : (s)->ext_audio_mask)
++
+ enum HeaderType {
+     HEADER_CORE,
+     HEADER_XCH,
+@@ -1698,7 +1700,7 @@
+         s->prim_dmix_embedded = 0;
+ 
+     // Core extensions
+-    if (s->ext_audio_present && !dca->core_only) {
++    if (!DCA_CORE_ONLY && s->ext_audio_present && !dca->core_only) {
+         int sync_pos = FFMIN(s->frame_size / 4, s->gb.size_in_bits / 32) - 1;
+         int last_pos = get_bits_count(&s->gb) / 32;
+         int size, dist;
+@@ -1911,7 +1913,7 @@
+     pos = ff_dca_channels[s->audio_mode];
+     if (ch < pos) {
+         spkr = prm_ch_to_spkr_map[s->audio_mode][ch];
+-        if (s->ext_audio_mask & (DCA_CSS_XXCH | DCA_EXSS_XXCH)) {
++        if (ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_EXSS_XXCH)) {
+             if (s->xxch_core_mask & (1U << spkr))
+                 return spkr;
+             if (spkr == DCA_SPEAKER_Ls && (s->xxch_core_mask & DCA_SPEAKER_MASK_Lss))
+@@ -1924,11 +1926,11 @@
+     }
+ 
+     // Then XCH
+-    if ((s->ext_audio_mask & DCA_CSS_XCH) && ch == pos)
++    if ((ext_audio_mask(s) & DCA_CSS_XCH) && ch == pos)
+         return DCA_SPEAKER_Cs;
+ 
+     // Then XXCH
+-    if (s->ext_audio_mask & (DCA_CSS_XXCH | DCA_EXSS_XXCH)) {
++    if (ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_EXSS_XXCH)) {
+         for (spkr = DCA_SPEAKER_Cs; spkr < s->xxch_mask_nbits; spkr++)
+             if (s->xxch_spkr_mask & (1U << spkr))
+                 if (pos++ == ch)
+@@ -1964,7 +1966,7 @@
+     // enabled, yet actual X96 subband data should be discarded. This is a
+     // special case for lossless residual decoder that ignores X96 data if
+     // present.
+-    if (!x96_synth && (s->ext_audio_mask & (DCA_CSS_X96 | DCA_EXSS_X96))) {
++    if (!x96_synth && (ext_audio_mask(s) & (DCA_CSS_X96 | DCA_EXSS_X96))) {
+         x96_nchannels = s->x96_nchannels;
+         x96_synth = 1;
+     }
+@@ -2077,7 +2079,7 @@
+         return ret;
+ 
+     // Undo embedded XCH downmix
+-    if (s->es_format && (s->ext_audio_mask & DCA_CSS_XCH)
++    if (s->es_format && (ext_audio_mask(s) & DCA_CSS_XCH)
+         && s->audio_mode >= DCA_AMODE_2F2R) {
+         s->dcadsp->dmix_sub_xch(s->output_samples[DCA_SPEAKER_Ls],
+                                 s->output_samples[DCA_SPEAKER_Rs],
+@@ -2087,7 +2089,7 @@
+     }
+ 
+     // Undo embedded XXCH downmix
+-    if ((s->ext_audio_mask & (DCA_CSS_XXCH | DCA_EXSS_XXCH))
++    if ((ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_EXSS_XXCH))
+         && s->xxch_dmix_embedded) {
+         int scale_inv   = s->xxch_dmix_scale_inv;
+         int *coeff_ptr  = s->xxch_dmix_coeff;
+@@ -2120,7 +2122,7 @@
+         }
+     }
+ 
+-    if (!(s->ext_audio_mask & (DCA_CSS_XXCH | DCA_CSS_XCH | DCA_EXSS_XXCH))) {
++    if (!(ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_CSS_XCH | DCA_EXSS_XXCH))) {
+         // Front sum/difference decoding
+         if ((s->sumdiff_front && s->audio_mode > DCA_AMODE_MONO)
+             || s->audio_mode == DCA_AMODE_STEREO_SUMDIFF) {
+@@ -2163,7 +2165,7 @@
+     float *output_samples[DCA_SPEAKER_COUNT] = { NULL }, *ptr;
+     const float *filter_coeff;
+ 
+-    if (s->ext_audio_mask & (DCA_CSS_X96 | DCA_EXSS_X96)) {
++    if (ext_audio_mask(s) & (DCA_CSS_X96 | DCA_EXSS_X96)) {
+         x96_nchannels = s->x96_nchannels;
+         x96_synth = 1;
+     }
+@@ -2268,7 +2270,7 @@
+     }
+ 
+     // Undo embedded XCH downmix
+-    if (s->es_format && (s->ext_audio_mask & DCA_CSS_XCH)
++    if (s->es_format && (ext_audio_mask(s) & DCA_CSS_XCH)
+         && s->audio_mode >= DCA_AMODE_2F2R) {
+         s->float_dsp->vector_fmac_scalar(output_samples[DCA_SPEAKER_Ls],
+                                          output_samples[DCA_SPEAKER_Cs],
+@@ -2279,7 +2281,7 @@
+     }
+ 
+     // Undo embedded XXCH downmix
+-    if ((s->ext_audio_mask & (DCA_CSS_XXCH | DCA_EXSS_XXCH))
++    if ((ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_EXSS_XXCH))
+         && s->xxch_dmix_embedded) {
+         float scale_inv = s->xxch_dmix_scale_inv * (1.0f / (1 << 16));
+         int *coeff_ptr  = s->xxch_dmix_coeff;
+@@ -2314,7 +2316,7 @@
+         }
+     }
+ 
+-    if (!(s->ext_audio_mask & (DCA_CSS_XXCH | DCA_CSS_XCH | DCA_EXSS_XXCH))) {
++    if (!(ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_CSS_XCH | DCA_EXSS_XXCH))) {
+         // Front sum/difference decoding
+         if ((s->sumdiff_front && s->audio_mode > DCA_AMODE_MONO)
+             || s->audio_mode == DCA_AMODE_STEREO_SUMDIFF) {
+@@ -2361,8 +2363,8 @@
+         return AVERROR(EINVAL);
+ 
+     // Force fixed point mode when falling back from XLL
+-    if ((avctx->flags & AV_CODEC_FLAG_BITEXACT) || ((dca->packet & DCA_PACKET_EXSS)
+-                                                    && (asset->extension_mask & DCA_EXSS_XLL)))
++    if (!DCA_CORE_ONLY && ((avctx->flags & AV_CODEC_FLAG_BITEXACT) || ((dca->packet & DCA_PACKET_EXSS)
++                                                    && (asset->extension_mask & DCA_EXSS_XLL))))
+         ret = filter_frame_fixed(s, frame);
+     else
+         ret = filter_frame_float(s, frame);
+@@ -2370,23 +2372,23 @@
+         return ret;
+ 
+     // Set profile, bit rate, etc
+-    if (s->ext_audio_mask & DCA_EXSS_MASK)
++    if (ext_audio_mask(s) & DCA_EXSS_MASK)
+         avctx->profile = AV_PROFILE_DTS_HD_HRA;
+-    else if (s->ext_audio_mask & (DCA_CSS_XXCH | DCA_CSS_XCH))
++    else if (ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_CSS_XCH))
+         avctx->profile = AV_PROFILE_DTS_ES;
+-    else if (s->ext_audio_mask & DCA_CSS_X96)
++    else if (ext_audio_mask(s) & DCA_CSS_X96)
+         avctx->profile = AV_PROFILE_DTS_96_24;
+     else
+         avctx->profile = AV_PROFILE_DTS;
+ 
+-    if (s->bit_rate > 3 && !(s->ext_audio_mask & DCA_EXSS_MASK))
++    if (s->bit_rate > 3 && !(ext_audio_mask(s) & DCA_EXSS_MASK))
+         avctx->bit_rate = s->bit_rate;
+     else
+         avctx->bit_rate = 0;
+ 
+     if (s->request_mask == s->ch_mask && s->prim_dmix_embedded &&
+         !s->sumdiff_front && !s->sumdiff_surround &&
+-        !(s->ext_audio_mask & (DCA_CSS_XXCH | DCA_CSS_XCH | DCA_EXSS_XXCH)) &&
++        !(ext_audio_mask(s) & (DCA_CSS_XXCH | DCA_CSS_XCH | DCA_EXSS_XXCH)) &&
+         s->audio_mode >= DCA_AMODE_2F2R && (s->prim_dmix_type == DCA_DMIX_TYPE_LoRo ||
+                                             s->prim_dmix_type == DCA_DMIX_TYPE_LtRt)) {
+         ret = ff_dca_export_downmix_matrix(avctx, frame, s->prim_dmix_type, s->ch_mask,
+@@ -2413,7 +2415,7 @@
+         memset(s->lfe_samples, 0, DCA_LFE_HISTORY * sizeof(int32_t));
+     }
+ 
+-    if (s->x96_subband_buffer)
++    if (!DCA_CORE_ONLY && s->x96_subband_buffer)
+         erase_x96_adpcm_history(s);
+ 
+     erase_dsp_history(s);
+@@ -2429,13 +2431,15 @@
+     if (!(s->fixed_dsp = avpriv_alloc_fixed_dsp(0)))
+         return -1;
+ 
+-    ff_dcadct_init(&s->dcadct);
++    if (!DCA_CORE_ONLY)
++        ff_dcadct_init(&s->dcadct);
+ 
+     if ((ret = av_tx_init(&s->imdct[0], &s->imdct_fn[0], AV_TX_FLOAT_MDCT,
+                           1, 32, &scale, 0)) < 0)
+         return ret;
+ 
+-    if ((ret = av_tx_init(&s->imdct[1], &s->imdct_fn[1], AV_TX_FLOAT_MDCT,
++    if (!DCA_CORE_ONLY &&
++        (ret = av_tx_init(&s->imdct[1], &s->imdct_fn[1], AV_TX_FLOAT_MDCT,
+                           1, 64, &scale, 0)) < 0)
+         return ret;
+ 
+--- a/libavcodec/dcadec.c
++++ b/libavcodec/dcadec.c
+@@ -267,7 +267,7 @@
+         }
+     }
+ 
+-    if (!s->core_only) {
++    if (!DCA_CORE_ONLY && !s->core_only) {
+         DCAExssAsset *asset = NULL;
+ 
+         // Parse extension sub-stream (EXSS)
+@@ -312,10 +312,10 @@
+     }
+ 
+     // Filter the frame
+-    if (s->packet & DCA_PACKET_LBR) {
++    if (!DCA_CORE_ONLY && (s->packet & DCA_PACKET_LBR)) {
+         if ((ret = ff_dca_lbr_filter_frame(&s->lbr, frame)) < 0)
+             return ret;
+-    } else if (s->packet & DCA_PACKET_XLL) {
++    } else if (!DCA_CORE_ONLY && (s->packet & DCA_PACKET_XLL)) {
+         if (s->packet & DCA_PACKET_CORE) {
+             int x96_synth = -1;
+ 
+@@ -370,8 +370,10 @@
+     DCAContext *s = avctx->priv_data;
+ 
+     ff_dca_core_flush(&s->core);
+-    ff_dca_xll_flush(&s->xll);
+-    ff_dca_lbr_flush(&s->lbr);
++    if (!DCA_CORE_ONLY) {
++        ff_dca_xll_flush(&s->xll);
++        ff_dca_lbr_flush(&s->lbr);
++    }
+ 
+     s->packet &= DCA_PACKET_MASK;
+ }
+@@ -381,8 +383,10 @@
+     DCAContext *s = avctx->priv_data;
+ 
+     ff_dca_core_close(&s->core);
+-    ff_dca_xll_close(&s->xll);
+-    ff_dca_lbr_close(&s->lbr);
++    if (!DCA_CORE_ONLY) {
++        ff_dca_xll_close(&s->xll);
++        ff_dca_lbr_close(&s->lbr);
++    }
+ 
+     av_freep(&s->buffer);
+     s->buffer_size = 0;
+@@ -392,7 +396,8 @@
+ 
+ static av_cold void dcadec_init_static(void)
+ {
+-    ff_dca_lbr_init_tables();
++    if (!DCA_CORE_ONLY)
++        ff_dca_lbr_init_tables();
+     ff_dca_init_vlcs();
+ }
+ 
+@@ -410,7 +415,7 @@
+     if (ff_dca_core_init(&s->core) < 0)
+         return AVERROR(ENOMEM);
+ 
+-    if (ff_dca_lbr_init(&s->lbr) < 0)
++    if (!DCA_CORE_ONLY && ff_dca_lbr_init(&s->lbr) < 0)
+         return AVERROR(ENOMEM);
+ 
+     ff_dcadsp_init(&s->dcadsp);
+@@ -486,6 +491,6 @@
+     .flush          = dcadec_flush,
+     .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_CHANNEL_CONF,
+     .p.priv_class   = &dcadec_class,
+-    .p.profiles     = NULL_IF_CONFIG_SMALL(ff_dca_profiles),
++    .p.profiles     = DCA_CORE_ONLY ? NULL : NULL_IF_CONFIG_SMALL(ff_dca_profiles),
+     .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP,
+ };
+--- a/libavcodec/dcadsp.c
++++ b/libavcodec/dcadsp.c
+@@ -20,6 +20,7 @@
+ 
+ #include "libavutil/mem_internal.h"
+ 
++#include "dca.h"
+ #include "dcadsp.h"
+ #include "dcamath.h"
+ 
+@@ -465,8 +466,12 @@
+ 
+     s->lfe_fir_float[0] = lfe_fir0_float_c;
+     s->lfe_fir_float[1] = lfe_fir1_float_c;
+-    s->lfe_x96_float    = lfe_x96_float_c;
+     s->sub_qmf_float[0] = sub_qmf32_float_c;
++
++    if (DCA_CORE_ONLY)
++        return;
++
++    s->lfe_x96_float    = lfe_x96_float_c;
+     s->sub_qmf_float[1] = sub_qmf64_float_c;
+ 
+     s->lfe_fir_fixed    = lfe_fir_fixed_c;
+--- a/libavcodec/dcahuff.c
++++ b/libavcodec/dcahuff.c
+@@ -24,6 +24,7 @@
+ 
+ #include "libavutil/macros.h"
+ 
++#include "dca.h"
+ #include "dcadata.h"
+ #include "dcahuff.h"
+ 
+@@ -677,6 +678,7 @@
+     {   2,   1 }, {   3,   2 }, {   0,   3 }, {   1,   3 },
+     /* transition_mode[3] - 4 entries */
+     {   0,   2 }, {   1,   2 }, {   2,   2 }, {   3,   2 },
++#if !DCA_CORE_ONLY
+     /* tnl_group[0] - 37 entries */
+     {   5,   3 }, {   4,   3 }, {  19,   8 }, {  33,  12 }, {  31,  12 },
+     {  28,  11 }, {  34,  14 }, {  37,  14 }, {  35,  15 }, {   0,  15 },
+@@ -766,6 +768,7 @@
+     /* rsd - 9 entries */
+     {   1,   3 }, {   5,   4 }, {   6,   5 }, {   7,   6 }, {   4,   6 },
+     {   4,   3 }, {   0,   3 }, {   2,   2 }, {   3,   2 },
++#endif
+ };
+ 
+ VLC     ff_dca_vlc_bit_allocation[5];
+@@ -817,6 +820,9 @@
+ 
+     for (unsigned i = 0; i < FF_ARRAY_ELEMS(ff_dca_vlc_transition_mode); i++)
+         DCA_INIT_VLC(ff_dca_vlc_transition_mode[i], DCA_TMODE_VLC_BITS, 4, 0);
++
++    if (DCA_CORE_ONLY)
++        return;
+ 
+ #define LBR_INIT_VLC(vlc, nb_bits, nb_codes, entry_offset)              \
+     do {                                                                \
+--- a/libavcodec/synth_filter.c
++++ b/libavcodec/synth_filter.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "dca.h"
+ #include "dcadct.h"
+ #include "dcamath.h"
+ #include "synth_filter.h"
+@@ -172,6 +173,8 @@
+ av_cold void ff_synth_filter_init(SynthFilterContext *c)
+ {
+     c->synth_filter_float    = synth_filter_float;
++    if (DCA_CORE_ONLY)
++        return;
+     c->synth_filter_float_64 = synth_filter_float_64;
+     c->synth_filter_fixed    = synth_filter_fixed;
+     c->synth_filter_fixed_64 = synth_filter_fixed_64;
