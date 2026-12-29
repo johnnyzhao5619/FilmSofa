@@ -3,6 +3,7 @@ import { TRACK_LANGUAGES, type NasResume, type NasView } from '../platform/nas-s
 import { button, el, wire } from '../ui/dom.ts';
 import { LANGUAGES, languageName, t, type Word } from '../ui/words.ts';
 import { choose } from './dialogs.ts';
+import { openPlan, planName } from './full.ts';
 import { forget, kindOf, type App } from './library.ts';
 import { rateName } from './rate-picker.ts';
 import type { ResourceOwner } from './resource-owner.ts';
@@ -13,6 +14,7 @@ export function settingsPage(_owner: ResourceOwner, app: App, languageChanged: (
   const row = (id: string, name: string, value: () => string, open: (redraw: () => void) => void) => {
     const note = el('span', 'row-note'), b = button(id, '', () => open(draw)), draw = () => { note.textContent = value(); b.setAttribute('aria-label', [name, value()].filter(Boolean).join(', ')); }; b.className = 'row'; b.append(el('span', 'row-name', name), note); draw(); rows.append(b);
   };
+  row('settings-full', t('planTitle'), () => planName(app), () => openPlan(app));
   row('settings-language', t('language'), () => languages.find(([value]) => value === store.view().language)![1], () => {
     const now = languages.findIndex(([value]) => value === store.view().language); choose(shell, 'language', t('language'), '', languages.map(([value, name]) => [name, () => { store.keepView({ language: value }); languageChanged(); void shell.navigate({ page: 'settings' }, true); }] as const), now, now);
   });

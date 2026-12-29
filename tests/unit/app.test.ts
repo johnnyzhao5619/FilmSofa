@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { MODAL_LIMIT, NavigationStack, PAGE_LIMIT } from '../../src/app/navigation.ts';
 import { usbServer } from '../../src/contracts/nas.ts';
+import { parsePageRoute } from '../../src/contracts/navigation.ts';
 import { LANGUAGES, dated, languageName, t, useLanguage, WORD_LIST } from '../../src/ui/words.ts';
 test('every text exists in both languages, asks for the same values and names no technology', () => {
   for (const [name, en] of Object.entries(WORD_LIST.en)) {
@@ -28,3 +30,8 @@ test('Back leaves dialogs first, then one folder at a time with its place, and v
   for (let i = 0; i < PAGE_LIMIT + 10; i++) stack.push(files(`f${i}`), place('x')); assert.equal(stack.depth, PAGE_LIMIT); while (stack.depth > 1) stack.back(); assert.equal(stack.current.route.page, 'home');
   for (let i = 0; i < MODAL_LIMIT; i++) stack.openModal(`m${i}`, place('x')); assert.throws(() => stack.openModal('more', place('x'))); assert.throws(() => stack.push({ page: 'files', device: { ...device, base: 'usb://../x' }, folder: '', title: '' }, place('x')));
 });
+test('the app connects to the home network, and on the internet only to the unlock service that index.html names', async () => {
+  const page = await readFile(new URL('../../app/index.html', import.meta.url), 'utf8'), named = (name: string) => new RegExp(`<meta name="${name}" content="([^"]*)">`).exec(page)![1]!, service = named('unlock-service');
+  assert.match(service, /^(https:\/\/[a-z0-9.-]+)?$/); assert.equal(!!service, !!named('unlock-key')); assert.deepEqual(/connect-src ([^;]*);/.exec(page)![1]!.split(' '), ["'self'", 'http://*:8200', 'http://*:9000', ...(service ? [service] : [])]);
+});
+test('the page for paying has two looks and nothing else', () => { assert.deepEqual(parsePageRoute({ page: 'full' }), { page: 'full' }); assert.deepEqual(parsePageRoute({ page: 'full', restore: true }), { page: 'full', restore: true }); assert.deepEqual(parsePageRoute({ page: 'full', restore: 'x' as unknown as boolean }), { page: 'full' }); });

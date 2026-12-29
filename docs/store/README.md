@@ -25,11 +25,27 @@ Sit down, pick up the remote and watch your own videos.
 - Folders you make private open only with the PIN.
 - English, Simplified Chinese, French, Japanese and Korean.
 
-FilmSofa contains no films or channels. It only reads your files, collects no data and shows no ads. Open source under the MIT License.
+FilmSofa contains no films or channels. It only reads your files and collects no data. Open source under the MIT License.
+
+Free for 30 days with no ads. After that everything stays free with a few ads, or pay once to remove them for good. Kids mode and the photo frame never show ads.
 
 **Category:** Video. **Works with an external device:** yes, a USB drive, NAS or computer with the viewer's own videos. **Privacy policy:** [PRIVACY.md](../../PRIVACY.md)
 
 **First release:** United States, TVs from 2021 on (Tizen 6.0 and later).
+
+**Price:** Free. This version counts the free month and explains it in Settings. It shows no ads and sells nothing yet, so its form says no to in-app purchase and to third-party billing. Leave "or pay once to remove them for good" out of the description until paying is switched on.
+
+### When paying is switched on
+
+The question after the free month, the page with the code for the phone and the card on the first page are in the app, but stay hidden until all of this is done:
+
+1. Ask Samsung whether paying on the phone after scanning a code is allowed. Until they say yes, do not submit it.
+2. The payment provider and the unlock service run. The app expects what `tests/unlock-service.ts` answers; the service signs with its own private key, which never goes into this repository.
+3. In `app/index.html`: the service's address in `unlock-service` and at the end of `connect-src`, its public key in `unlock-key`. A test fails if one of the three is missing.
+4. `PRIVACY.md`: FilmSofa goes to the internet only when somebody chooses to pay or to restore; the payment provider handles the payment; the unlock service keeps a random number for this and deletes it after 24 hours.
+5. This page: the full description above, the buying page as the fourth screenshot with its price (Kids mode moves to an earlier place), and "3rd Party Billing" in the form.
+6. Ads come in the same version or soon after: the question says "now with a few ads".
+7. Buy and restore once on a real TV and a real phone. This was only tried in a browser with a stand-in for the service.
 
 ## Pictures
 
@@ -79,7 +95,7 @@ In short:
 | Add device | Devices found; search again; "Device not listed?" to type an address | Adds and opens the device | First page |
 | Sign in | User name, password, remember | Connects | Closes the keyboard, then the page |
 | Kids mode | Half-watched videos, a card for each ticked folder or video, the sofa that picks one, a clock when there is a time limit, For parents | Opens the folder, or plays; For parents asks for the PIN | Asks with two pictures whether to leave the app |
-| Settings | Language, half-watched videos, clear watch history, manage devices, about | Opens the choice | First page |
+| Settings | FilmSofa without ads (days left of the free month), language, half-watched videos, clear watch history, manage devices, about | Opens the choice | First page |
 
 Remote keys: arrows, OK, Back, Play/Pause, Play, Pause, Stop, Rewind and Fast forward.
 

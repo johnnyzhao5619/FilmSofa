@@ -57,4 +57,13 @@ export const KO: Readonly<Record<Word, string>> = {
   privateAdd: '비공개로 하기', privateTake: '비공개 해제', privateAdded: '비공개로 했습니다. 첫 화면의 ‘비공개’에서 여세요', privateTaken: '비공개를 해제했습니다', pinEnter: '네 자리 비밀번호 입력', pinNew: '네 자리 비밀번호 정하기', pinNote: '비공개를 열 때와 키즈 모드를 끝낼 때 씁니다. 꼭 기억하세요.', pinAgain: '한 번 더 입력하세요', pinDiffers: '두 번호가 다릅니다. 다시 정하세요', pinEasy: '같은 숫자 네 개는 쓸 수 없습니다. 아이가 계속 누르기만 해도 열립니다', pinWrong: '비밀번호가 틀렸습니다', pinWait: '여러 번 틀렸습니다. {0}초 기다리세요', pinForgot: '잊었다면 TV에서 FilmSofa를 삭제하고 다시 설치하세요. 기기, 비밀번호, 기록도 지워지지만 동영상과 사진은 그대로 있습니다.',
   pinDelete: '지우기', pinTyped: '네 자리 중 {0}자리 입력', pinSaved: '비밀번호를 저장했습니다', pinChange: '비밀번호 바꾸기', kids: '키즈 모드', kidsNote: '선택한 동영상만 볼 수 있고 다른 내용과 설정은 보이지 않습니다. 시작할 때는 비밀번호가 필요 없고 끝낼 때만 필요합니다. 앱을 닫았다 열어도 계속됩니다.', kidsStart: '키즈 모드 시작', kidsHint: '아이가 볼 것을 고른 뒤 맨 위의 ‘키즈 모드 시작’을 누르세요. 오른쪽 키로 폴더를 엽니다', kidsPlaces: '볼 수 있는 것 선택', kidsPin: '종료 비밀번호', pinSet: '설정됨', pinNone: '아직 없음', kidsPick: '내가 골라 줄게', kidsHelp: '어른에게 도와 달라고 해요. {0}', kidsMinutes: '평소 한 번에 볼 시간', kidsNoLimit: '제한 없음',
   kidsMinutesNote: '실제로 재생한 시간만 셉니다. 시간이 되면 거의 끝난 동영상은 끝까지 재생한 뒤 멈춥니다. 시간을 더 주려면 비밀번호가 필요합니다. 매일 새로 시작합니다.', kidsRest: '다 봤어요. 이제 쉬어요', kidsMore: '지금부터 {0} 보기', kidsEnd: '키즈 모드 끝내기', kidsLeave: '보호자 설정', kidsNow: '이번에 볼 시간', kidsNowNote: '지금부터 이번 한 번만 적용됩니다. 평소 시간은 그대로입니다.', kidsClock: '남은 시간 보기', kidsUntil: '{0}쯤까지, {1} 남음',
+  // the free month, paying once
+  planTitle: '광고 없는 FilmSofa', planDays: '광고 없는 기간 {0}일 남음', planFree: '무료 버전', planFull: '구매함, 광고 없음',
+  planNote: '첫 한 달은 광고가 없습니다. 그 뒤에도 모든 기능은 무료이며 광고가 조금 나옵니다. 그때 {0}를 한 번 내면 광고가 영원히 나오지 않게 할 수도 있습니다.', neverAds: '키즈 모드와 디지털 액자에는 광고가 나오지 않습니다.', overTitle: '광고 없는 한 달이 끝났습니다', overNote: '모든 기능은 계속 무료이고, 이제 광고가 조금 나옵니다. {0}를 한 번 내면 광고가 영원히 나오지 않습니다.',
+  payOnce: '한 번만 결제, {0}', keepFree: '계속 무료로 쓰기', paidBefore: '이미 구매했어요', payTitle: '한 번 결제로 광고 없이',
+  payShort: '{0}, 갱신 없음', payTax: '미국 달러, 현지 세금 별도', stepScan: '휴대폰으로 왼쪽 코드를 스캔하세요', stepPay: '휴대폰에서 결제하세요',
+  stepKey: '영수증에 있는 구매 키를 붙여 넣으세요', stepDone: '이 TV에서 광고가 저절로 사라집니다', codeHand: '스캔이 안 되면 휴대폰에서 {0}를 열고 {1}를 입력하세요', payTerms: '집에 있는 TV 5대까지 쓸 수 있습니다. 갱신이 없고 14일 안에 환불됩니다.',
+  restoreTerms: '영수증이 없으면 결제할 때 쓴 이메일로 휴대폰 화면에서 찾을 수 있습니다.\n한 번 구매로 TV 5대까지 쓸 수 있습니다. 예전 TV는 휴대폰에서 뺄 수 있습니다.', codeGetting: '코드를 준비하고 있습니다…', payWait: '휴대폰 결제를 기다리고 있습니다…', restoreWait: '휴대폰을 기다리고 있습니다…',
+  codeFailed: '인터넷에 연결할 수 없어 코드를 표시하지 못했습니다. TV의 네트워크를 확인한 뒤 ‘다시 시도’를 선택하세요. 동영상은 인터넷 없이도 볼 수 있습니다.', codeWaitNet: '연결이 끊겨 다시 시도하고 있습니다. 이미 결제했다면 사라지지 않습니다.', codeOver: '이 코드는 만료되었습니다. ‘다시 시도’를 선택하면 새 코드가 나옵니다.', fullThanks: '감사합니다. 이 TV에는 이제 광고가 나오지 않습니다',
+  fullKey: '구매 키는 영수증에 있습니다. 다른 TV에서나 다시 설치한 뒤에 쓰세요.', goHome: '첫 화면으로',
 };
