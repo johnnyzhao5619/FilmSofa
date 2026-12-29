@@ -21,19 +21,26 @@ For the first release: free, United States only. The title, description, tags an
 | Feature: caption | **Open, see below** |
 | Features: in-app ads, Samsung Checkout, Smart View, overlay | No |
 | Verification | The interface description in Samsung's template, see below. No geo-blocking, no test account: there is no login of ours |
-| Model groups | 2021 and later (Tizen 6.0) |
+| Model groups | 2022 and later (Tizen 6.5). Samsung closed certification for 2021 and older on 2026-03-09, with a notice in Seller Office. It closed 2020 and older in March 2025, so 2022 may follow in March 2027. The package itself still runs from Tizen 6.0 on |
 | Mandatory update; release with minor defects | No; yes |
 
 The form has no field for a note to the testers. What they need to know, and what to put on a USB drive, is on a page of its own in the interface description.
 
 ### Still open
 
-- **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting.
+- **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting. Looked up on 2026-12-29: all three questions are still "Submitted", and no title in Samsung's notices since 2017 is about captions.
 - **From a real TV:** try subtitles from a USB drive.
 - **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device and Kids mode, whose buttons a test on the computer checks for names, and the page that shows one photo, which gives the photo's title and date as its name but has no such test.
 - **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
 - **The version** to submit is 0.1.12, signed on 2026-12-29. This very file was installed over 0.1.11 on a TV (Tizen 10) the same day: it kept the devices and the watch history, and a film from a shared folder played with its subtitles, paused, jumped and ended on the list at the right place. Apart from the number it is the same as the last 0.1.11. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
 - **The privacy policy** at the address above must be the text that belongs to the submitted version. The one for 0.1.12 is online since 2026-12-29.
+
+### Before other countries
+
+From the notices in Seller Office, read on 2026-12-29:
+
+- **China on its own.** An app in the Videos category cannot be submitted for China together with other countries, only for China alone (notice of 2018-03-13; ask whether it still holds).
+- **European Union**, so also France and Belgium: Samsung asks for a Declaration of Conformity with the European Accessibility Act, issued by the seller and attached under Service Info; Bulgaria is the exception (notice of 2025-05-11). A sample form is attached to the notice.
 
 ### When paying is switched on
 
