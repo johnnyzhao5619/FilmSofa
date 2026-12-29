@@ -12,6 +12,7 @@ FilmSofa collects no data. It has no accounts, no advertising, no analytics and 
 - What was watched in private folders and in kids mode, kept apart from the rest.
 - Your PIN, only as a salted hash. It keeps private folders out of sight in FilmSofa; it does not encrypt the files, and other apps can still open them.
 - Your settings.
+- When you first opened FilmSofa and on which days, up to three, to count the free month. It is not sent anywhere.
 - User names and passwords of shared folders, if you leave "Remember sign-in" on. They are kept in the TV's protected key storage, not with the other data.
 
 You can remove single entries or the whole watch history (that of private folders on their own page) and each device, together with its password, in FilmSofa's settings. Removing FilmSofa from the TV removes the rest.
