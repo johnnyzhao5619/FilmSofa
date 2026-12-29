@@ -90,9 +90,11 @@ export function t(word: Word, ...values: (string | number)[]): string {
 }
 /** A date or time the way the viewer's language writes it. */
 export const dated = (date: Date, form: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(tag(), form).format(date);
+/** Twenty languages have two codes: films often carry the older one, and the browser of a 2022 TV knows only the newer. */
+const NEWER: Readonly<Record<string, string>> = { alb: 'sqi', arm: 'hye', baq: 'eus', bur: 'mya', chi: 'zho', cze: 'ces', dut: 'nld', fre: 'fra', geo: 'kat', ger: 'deu', gre: 'ell', ice: 'isl', mac: 'mkd', mao: 'mri', may: 'msa', per: 'fas', rum: 'ron', slo: 'slk', tib: 'bod', wel: 'cym' };
 /** The name of a language, for a track; nothing when the code means nothing. */
-export function languageName(code: string): string {
-  if (!code || code === 'und') return ''; try { const name = new Intl.DisplayNames([tag()], { type: 'language' }).of(code) ?? ''; return name.toLowerCase() === code.toLowerCase() ? '' : name; } catch { return ''; }
+export function languageName(track: string): string {
+  const code = NEWER[track.toLowerCase()] ?? track; if (!code || code === 'und') return ''; try { const name = new Intl.DisplayNames([tag()], { type: 'language' }).of(code) ?? ''; return name.toLowerCase() === code.toLowerCase() ? '' : name; } catch { return ''; }
 }
 const CODES: Readonly<Record<string, RegExp>> = { zh: /^(chi|zho|zh|cmn|yue)\b/i, en: /^(eng?)\b/i, es: /^(spa|es)\b/i, fr: /^(fre|fra|fr)\b/i, de: /^(ger|deu|de)\b/i, pt: /^(por|pt)\b/i, it: /^(ita?)\b/i, ru: /^(rus?)\b/i, ja: /^(jpn|ja)\b/i, ko: /^(kor?)\b/i };
 const NAMES: Readonly<Record<string, RegExp>> = { zh: /[中简繁]|\b(?:chs|cht|sc|tc|gb|big5)\b/i, en: /\benglish\b/i };

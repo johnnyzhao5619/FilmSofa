@@ -27,6 +27,11 @@ test('the texts follow the TV unless the viewer chose, and count in English', ()
   assert.equal(useLanguage('auto', 'es-MX'), 'es'); assert.deepEqual([t('videos', 0), t('videos', 1), t('videos', 2), t('back')], ['0 videos', '1 video', '2 videos', 'Volver']); assert.equal(languageName('eng'), 'inglés');
   assert.equal(useLanguage('auto', 'ja-JP'), 'ja'); assert.equal(t('videos', 1), '動画 1 本'); assert.equal(useLanguage('auto', 'ko-KR'), 'ko'); assert.equal(t('back'), '뒤로'); assert.equal(languageName('fre'), '프랑스어'); useLanguage('zh', '');
 });
+test('a 2022 TV, whose browser knows only the newer code of a language, still names the older one that films carry', () => {
+  const Real = Intl.DisplayNames, intl = Intl as { DisplayNames: typeof Real }, older = 'alb arm baq bur chi cze dut fre geo ger gre ice mac mao may per rum slo tib wel'.split(' '); useLanguage('en', 'en-US');
+  intl.DisplayNames = class extends Real { override of(code: string) { return older.includes(code.toLowerCase()) ? code : super.of(code); } } as typeof Real;
+  try { assert.deepEqual(['chi', 'FRE', 'ger', 'zho', 'zh', 'eng'].map(languageName), ['Chinese', 'French', 'German', 'Chinese', 'Chinese', 'English']); assert.deepEqual(older.filter(code => !languageName(code)), []); } finally { intl.DisplayNames = Real; }
+});
 test('Back leaves dialogs first, then one folder at a time with its place, and very deep folders still lead home', () => {
   const stack = new NavigationStack(), device = usbServer('removable_sda1'), files = (folder: string) => ({ page: 'files', device, folder, title: folder }) as const, place = (focusId: string) => ({ focusId, scrollTop: 7 });
   stack.push(files('a'), place('device-1')); stack.push(files('a/b'), place('file-3')); stack.openModal('player', place('file-9')); assert.throws(() => stack.push({ page: 'settings' }, place('x'))); assert.throws(() => stack.openModal('player', place('x')));
