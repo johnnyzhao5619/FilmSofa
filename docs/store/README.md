@@ -44,8 +44,9 @@ The question after the free month, the page with the code for the phone and the 
 3. In `app/index.html`: the service's address in `unlock-service` and at the end of `connect-src`, its public key in `unlock-key`. A test fails if one of the three is missing.
 4. `PRIVACY.md`: FilmSofa goes to the internet only when somebody chooses to pay or to restore; the payment provider handles the payment; the unlock service keeps a random number for this and deletes it after 24 hours.
 5. This page: the full description above, the buying page as the fourth screenshot with its price (Kids mode moves to an earlier place), and "3rd Party Billing" in the form.
-6. Ads come in the same version or soon after: the question says "now with a few ads".
+6. Ads come in the same version or soon after: the question says "now with a few ads". Samsung's terms ask for the TV's advertising ID with every ad, so `PRIVACY.md`, "collects no data" above and the app's About text change first. The rules are in [the plan](../PLAN.md), section 14.
 7. Buy and restore once with the real service, a real phone and a real payment. On a TV (Tizen 10) this was tried only with a stand-in for the service.
+8. After every quarter, within 30 days: report active users and sales by territory to Samsung, then pay its 30% within 30 days of the invoice. The account owner does this.
 
 ## Pictures
 
