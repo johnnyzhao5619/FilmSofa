@@ -34,7 +34,8 @@ Add the steps of "How to test without a NAS" below if there is room.
 
 - **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting.
 - **Samsung's template** for the interface description needs a Samsung Account to download.
-- **From a real TV:** listen to Voice Guide, and try subtitles from a USB drive. On a TV (Tizen 10, 2026-12-29) every control on the first page, in settings, in a folder and in the player had a name in the accessibility tree that Voice Guide reads; nobody has listened yet.
+- **From a real TV:** listen to the app's own pages in English with Voice Guide, and try subtitles from a USB drive. Done on a TV (Tizen 10, 2026-12-29): every control on the first page, in settings, in a folder and in the player had a name in the accessibility tree, and Voice Guide read an English test button in the app aloud.
+- **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
 - **The version** to submit: new number, a row in `REVISIONS`, signed package.
 - **The privacy policy** at the address above must be the text that belongs to the submitted version.
 
