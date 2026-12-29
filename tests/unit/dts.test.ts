@@ -141,3 +141,9 @@ test('the decoder in the app has no code for the later extensions and sounds the
   assert.ok(has(core, 'Invalid core frame size')); assert.equal((core as Partial<Encoder>)._init_encoder, undefined);
   for (const [channels, frames] of [[6, surround], [2, tones(90, 2, 754500)]] as const) { const list = frames.map((bytes, index) => ({ index, bytes })); assert.deepEqual(new DtsSound(core, ac3, channels, 448).convert(list), new DtsSound(dts, ac3, channels, 448).convert(list)); }
 });
+test('the sound Worker starts even when the TV never answers WebAssembly.instantiate', async () => {
+  const made = await build({ entryPoints: ['src/platform/nas-sound-worker.ts'], bundle: true, write: false, format: 'iife', platform: 'browser', plugins: [audioModules] });
+  const answer = new Promise(resolve => { const self = { onmessage: null as unknown as (event: unknown) => void, postMessage: resolve }, wasm = Object.assign(Object.create(WebAssembly) as typeof WebAssembly, { instantiate: () => new Promise(() => {}) });
+    new Function('self', 'WebAssembly', made.outputFiles[0]!.text)(self, wasm); self.onmessage({ data: { id: 1 } }); });
+  assert.deepEqual(await Promise.race([answer, new Promise(resolve => setTimeout(resolve, 5000, 'never started').unref())]), { id: 1 });
+});
