@@ -33,7 +33,7 @@ The form has no field for a note to the testers. What they need to know, and wha
 - **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device and Kids mode, whose buttons a test on the computer checks for names, and the page that shows one photo, which gives the photo's title and date as its name but has no such test.
 - **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
 - **The version** to submit is 0.1.12, signed on 2026-12-29. This very file was installed over 0.1.11 on a TV (Tizen 10) the same day: it kept the devices and the watch history, and a film from a shared folder played with its subtitles, paused, jumped and ended on the list at the right place. Apart from the number it is the same as the last 0.1.11. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
-- **The privacy policy** at the address above must be the text that belongs to the submitted version.
+- **The privacy policy** at the address above must be the text that belongs to the submitted version. The one for 0.1.12 is online since 2026-12-29.
 
 ### When paying is switched on
 
