@@ -27,7 +27,7 @@ Sit down, pick up the remote and watch your own videos.
 
 FilmSofa contains no films or channels. It only reads your files and collects no data. Open source under the MIT License.
 
-Free for 30 days with no ads. After that everything stays free with a few ads, or pay once to remove them for good. Kids mode and the photo frame never show ads.
+Free for 30 days with no ads. After that everything stays free with a few ads, or pay once to remove them for good. Kids mode never shows ads.
 
 **Category:** Video. **Works with an external device:** yes, a USB drive, NAS or computer with the viewer's own videos. **Privacy policy:** [PRIVACY.md](../../PRIVACY.md)
 

@@ -59,7 +59,7 @@ export const KO: Readonly<Record<Word, string>> = {
   kidsMinutesNote: '실제로 재생한 시간만 셉니다. 시간이 되면 거의 끝난 동영상은 끝까지 재생한 뒤 멈춥니다. 시간을 더 주려면 비밀번호가 필요합니다. 매일 새로 시작합니다.', kidsRest: '다 봤어요. 이제 쉬어요', kidsMore: '지금부터 {0} 보기', kidsEnd: '키즈 모드 끝내기', kidsLeave: '보호자 설정', kidsNow: '이번에 볼 시간', kidsNowNote: '지금부터 이번 한 번만 적용됩니다. 평소 시간은 그대로입니다.', kidsClock: '남은 시간 보기', kidsUntil: '{0}쯤까지, {1} 남음',
   // the free month, paying once
   planTitle: '광고 없는 FilmSofa', planDays: '광고 없는 기간 {0}일 남음', planFree: '무료 버전', planFull: '구매함, 광고 없음',
-  planNote: '첫 한 달은 광고가 없습니다. 그 뒤에도 모든 기능은 무료이며 광고가 조금 나옵니다. 그때 {0}를 한 번 내면 광고가 영원히 나오지 않게 할 수도 있습니다.', neverAds: '키즈 모드와 디지털 액자에는 광고가 나오지 않습니다.', overTitle: '광고 없는 한 달이 끝났습니다', overNote: '모든 기능은 계속 무료이고, 이제 광고가 조금 나옵니다. {0}를 한 번 내면 광고가 영원히 나오지 않습니다.',
+  planNote: '첫 한 달은 광고가 없습니다. 그 뒤에도 모든 기능은 무료이며 광고가 조금 나옵니다. 그때 {0}를 한 번 내면 광고가 영원히 나오지 않게 할 수도 있습니다.', neverAds: '키즈 모드에는 광고가 나오지 않습니다.', overTitle: '광고 없는 한 달이 끝났습니다', overNote: '모든 기능은 계속 무료이고, 이제 광고가 조금 나옵니다. {0}를 한 번 내면 광고가 영원히 나오지 않습니다.',
   payOnce: '한 번만 결제, {0}', keepFree: '계속 무료로 쓰기', paidBefore: '이미 구매했어요', payTitle: '한 번 결제로 광고 없이',
   payShort: '{0}, 갱신 없음', payTax: '미국 달러, 현지 세금 별도', stepScan: '휴대폰으로 왼쪽 코드를 스캔하세요', stepPay: '휴대폰에서 결제하세요',
   stepKey: '영수증에 있는 구매 키를 붙여 넣으세요', stepDone: '이 TV에서 광고가 저절로 사라집니다', codeHand: '스캔이 안 되면 휴대폰에서 {0}를 열고 {1}를 입력하세요', payTerms: '집에 있는 TV 5대까지 쓸 수 있습니다. 갱신이 없고 14일 안에 환불됩니다.',

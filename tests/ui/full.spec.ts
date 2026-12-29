@@ -14,7 +14,7 @@ test('in the free month there is only a line in the settings', async ({ page }) 
 });
 test('while nothing can be bought the settings only explain, and nobody is asked for anything', async ({ page }) => {
   await open(page, { usb: true, store: MONTH_OVER }); await home(page); await expect(over(page)).toHaveCount(0); await expect(at(page, 'home-full')).toHaveCount(0); await at(page, 'home-settings').click(); await expect(at(page, 'settings-full')).toContainText('免费版');
-  await press(page, 'ok'); await expect(page.getByRole('dialog')).toContainText('儿童模式和电子相框里永远没有广告'); await press(page, 'back'); await expect(at(page, 'settings-full')).toBeFocused();
+  await press(page, 'ok'); await expect(page.getByRole('dialog')).toContainText('儿童模式里永远没有广告'); await press(page, 'back'); await expect(at(page, 'settings-full')).toBeFocused();
 });
 test('after the month one question, once; Back goes on without paying to the first half-watched video', async ({ page }) => {
   const service = await shop(page), errors = await open(page, { usb: true, devices: [NAS], store: { ...HALF, ...MONTH_OVER } }); await expect(over(page)).toContainText('一个月的免广告试用到了'); await expect(over(page).getByRole('button')).toHaveText(['一次买断，$4.99', '继续免费用', '已经买过了']); await expect(at(page, 'over-pay')).toBeFocused();
