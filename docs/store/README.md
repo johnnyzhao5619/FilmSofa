@@ -34,7 +34,7 @@ Add the steps of "How to test without a NAS" below if there is room.
 
 - **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting.
 - **Samsung's template** for the interface description needs a Samsung Account to download.
-- **From a real TV:** the player picture, Voice Guide, and subtitles from a USB drive.
+- **From a real TV:** listen to Voice Guide, and try subtitles from a USB drive. On a TV (Tizen 10, 2026-12-29) every control on the first page, in settings, in a folder and in the player had a name in the accessibility tree that Voice Guide reads; nobody has listened yet.
 - **The version** to submit: new number, a row in `REVISIONS`, signed package.
 - **The privacy policy** at the address above must be the text that belongs to the submitted version.
 
@@ -53,7 +53,9 @@ The question after the free month, the page with the code for the phone and the 
 
 ## Pictures
 
-`node tools/store-art.mjs` draws them all again. The screenshots show the real interface with drawn sample pictures. The picture behind the player controls is also a drawing, so replace `screenshot-2-player.jpg` with one taken on a TV before submitting.
+`node tools/store-art.mjs` draws them again, except `screenshot-2-player.jpg`. The screenshots show the real interface with drawn sample pictures.
+
+`screenshot-2-player.jpg` was taken on a TV (Tizen 10, 2026-12-29) while it played a short film drawn for this, so nobody else's work is in it. The TV shows video on a layer of its own that no tool can capture. The controls and the subtitle are the TV's own picture; the film frame of the same second was put behind them.
 
 | File | Size |
 | --- | --- |
