@@ -32,7 +32,7 @@ Add the steps of "How to test without a NAS" below if there is room.
 
 ### Still open
 
-- **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer: ask before submitting.
+- **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting.
 - **Samsung's template** for the interface description needs a Samsung Account to download.
 - **From a real TV:** the player picture, Voice Guide, and subtitles from a USB drive.
 - **The version** to submit: new number, a row in `REVISIONS`, signed package.
