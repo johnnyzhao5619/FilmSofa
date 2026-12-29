@@ -13,7 +13,7 @@ For the first release: free, United States only. The title, description, tags an
 | Category, age rating | Videos; All. The rating is for the app itself, which contains no films |
 | Languages | English, Spanish, French, Simplified Chinese, Japanese, Korean |
 | Privacy policy | `https://github.com/johnnyzhao5619/FilmSofa/blob/main/PRIVACY.md` |
-| Seller information | The account owner: name, support e-mail, home page, phone and postal address. Samsung's guide marks all of it as shown on the TV. An individual needs no registration number. First create a group under Membership > Group Information: its name cannot be changed later, and its details are copied into the app |
+| Seller information | The account owner: name, support e-mail, home page, phone and postal address. Samsung's guide marks all of it as shown on the TV. An individual needs no registration number. The group was created on 2026-12-29, a public one for an individual. Its details are the default for the app; later changes in one do not reach the other |
 | Country, billing | United States; Free |
 | Feature: external device | Yes, a USB drive. The viewer's own videos and photos |
 | Feature: player | AVPlay, over HTTP and from the drive. Video H.264, HEVC and others; sound AAC, AC3, DTS and others; MP4, MKV and others; no DRM; subtitles "Other". Under "Other": "Plays the viewer's own files; the TV decides which video formats work. The app turns DTS core sound into AC3 and draws SRT, ASS, PGS and VobSub subtitles itself." |
@@ -33,7 +33,7 @@ Add the steps of "How to test without a NAS" below if there is room.
 ### Still open
 
 - **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting.
-- **Samsung's template** for the interface description needs a Samsung Account to download.
+- **Samsung's template** for the interface description (349 kB) is on [this page](https://developer.samsung.com/tv-seller-office/checklists-for-distribution/application-ui-description.html) and needs a Samsung Account to download. Samsung asks to keep its structure, so `ui-description.pptx` has to be moved into it.
 - **From a real TV:** try subtitles from a USB drive.
 - **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device and Kids mode, whose buttons a test on the computer checks for names, and the page that shows one photo, which gives the photo's title and date as its name but has no such test.
 - **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
