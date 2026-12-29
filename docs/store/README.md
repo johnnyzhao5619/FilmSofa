@@ -33,13 +33,13 @@ The form has no field for a note to the testers. What they need to know, and wha
 - **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device and Kids mode, whose buttons a test on the computer checks for names, and the page that shows one photo, which gives the photo's title and date as its name but has no such test.
 - **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
 - **Older TVs: the interface passed in their browsers, not yet on a TV** (2026-12-29, on a computer, with a made-up player). Samsung lists Chromium 85 for 2022, 94 for 2023, 108 for 2024, 120 for 2025 and 130 for 2026. Of 94 interface tests all pass in 94 and 108, and 93 in 85. Chromium 120 does not start on this Mac. Found:
-  - 2022: a track with an older language code (chi, fre, ger) was called "Track 1". Fixed after 0.1.12.
+  - 2022: a track with an older language code (chi, fre, ger) was called "Track 1". Fixed in 0.1.13.
   - 2022: DTS sound is probably not converted. Both sound modules need WebAssembly SIMD, which came with Chromium 91; Samsung does not say whether its 2022 TVs have it. The app then says that the TV may not play the sound. In 94 and 108 the real modules convert DTS.
   - 2022: HEIC photos do not open, because the browser has no `VideoDecoder` (Chromium 94). The app says so, and the photo frame leaves them out.
   - Not tested on any TV older than 2026: playing videos, USB drives, shared folders, the remote.
   - Samsung's Remote Test Lab has TVs from 2022 to 2025. On 2026-12-29 its site refused the page's own requests (403), so nothing was installed. The certificate for signing names one TV only, so another TV will probably refuse the package until a certificate names it too.
-- **The version** to submit is 0.1.12, signed on 2026-12-29. This very file was installed over 0.1.11 on a TV (Tizen 10) the same day: it kept the devices and the watch history, and a film from a shared folder played with its subtitles, paused, jumped and ended on the list at the right place. Apart from the number it is the same as the last 0.1.11. It does not have the later fix for the names of languages on 2022 TVs (see "Older TVs"); that needs a new number. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
-- **The privacy policy** at the address above must be the text that belongs to the submitted version. The one for 0.1.12 is online since 2026-12-29.
+- **The version** to submit is 0.1.13, signed on 2026-12-29. It is 0.1.12 with the names of languages on 2022 TVs put right; no other file in the package changed. It has not been on a TV. 0.1.12 was installed over 0.1.11 on a TV (Tizen 10) the same day: it kept the devices and the watch history, and a film from a shared folder played with its subtitles, paused, jumped and ended on the list at the right place. Apart from the number it is the same as the last 0.1.11. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
+- **The privacy policy** at the address above must be the text that belongs to the submitted version. The one for 0.1.13, the same as for 0.1.12, is online since 2026-12-29.
 
 ### Before other countries
 
@@ -97,7 +97,7 @@ SHOTS=1 npx playwright test shots -g "interface document"
 python3 tools/ui-description.py   # writes .local/ui-description.pptx; needs: pip install python-pptx==1.0.2
 ```
 
-The first version, for 0.1.12, was filled in on 2026-12-29. Look through it once in PowerPoint before submitting. The picture behind the player is a drawing here too.
+The first version, for 0.1.13, was filled in on 2026-12-29. Look through it once in PowerPoint before submitting. The picture behind the player is a drawing here too.
 
 In short:
 
