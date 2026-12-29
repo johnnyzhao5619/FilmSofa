@@ -20,20 +20,15 @@ For the first release: free, United States only. The title, description, tags an
 | Feature: TTS | Yes, every control has a name for Voice Guide. Heard on a TV in English on 2026-12-29 |
 | Feature: caption | **Open, see below** |
 | Features: in-app ads, Samsung Checkout, Smart View, overlay | No |
-| Verification | `ui-description.pptx`, moved into Samsung's template. No geo-blocking, no test account: there is no login of ours |
+| Verification | The interface description in Samsung's template, see below. No geo-blocking, no test account: there is no login of ours |
 | Model groups | 2021 and later (Tizen 6.0) |
 | Mandatory update; release with minor defects | No; yes |
 
-**Note for tester:**
-
-> FilmSofa has no content of its own. Please use a USB drive with a few videos and photos: copy an MP4 or MKV file and a subtitle file with the same name (film.mp4, film.srt) into a folder, plug the drive in, and press OK on "USB drive". No account, network or NAS is needed. This version is free, shows no ads and sells nothing; Settings explains that a few ads may come after the first 30 days. The interface description has the use cases step by step.
-
-Add the steps of "How to test without a NAS" below if there is room.
+The form has no field for a note to the testers. What they need to know, and what to put on a USB drive, is on a page of its own in the interface description.
 
 ### Still open
 
 - **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting.
-- **Samsung's template** for the interface description (349 kB) is on [this page](https://developer.samsung.com/tv-seller-office/checklists-for-distribution/application-ui-description.html) and needs a Samsung Account to download. Samsung asks to keep its structure, so `ui-description.pptx` has to be moved into it.
 - **From a real TV:** try subtitles from a USB drive.
 - **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device and Kids mode, whose buttons a test on the computer checks for names, and the page that shows one photo, which gives the photo's title and date as its name but has no such test.
 - **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
@@ -80,14 +75,16 @@ With a computer: share a folder, connect the computer to the same network as the
 
 ## Interface description
 
-`ui-description.pptx` is the "Application UI Description" Samsung asks for with every submission and every update: structure, use cases, and every screen with numbered controls. For a new version of the app, add a row to `REVISIONS` in `tools/ui-description.py`, then:
+The "Application UI Description" Samsung asks for with every submission and every update: structure, use cases, every screen with numbered controls, remote keys and languages. Samsung wants its own template filled in, with its structure kept and its instructions and examples taken out. `tools/ui-description.py` does that.
+
+The template belongs to Samsung, so neither it nor the filled file is in this repository. Download it from [this page](https://developer.samsung.com/tv-seller-office/checklists-for-distribution/application-ui-description.html) with a Samsung Account and save it as `.local/samsung-ui-template.pptx`. For a new version of the app, add a row to `REVISIONS` in the script, then:
 
 ```bash
 SHOTS=1 npx playwright test shots -g "interface document"
-python3 tools/ui-description.py   # needs: pip install python-pptx==1.0.2
+python3 tools/ui-description.py   # writes .local/ui-description.pptx; needs: pip install python-pptx==1.0.2
 ```
 
-It follows the parts Samsung lists, but it is not in Samsung's own template file, which can only be downloaded with a Samsung Account. Move the slides into that template before submitting. The picture behind the player is a drawing here too.
+The first version, for 0.1.11, was filled in on 2026-12-29. Look through it once in PowerPoint before submitting. The picture behind the player is a drawing here too.
 
 In short:
 
