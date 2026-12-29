@@ -19,7 +19,7 @@ import type { TvShell } from './tv-shell.ts';
 /** What the pages share while the app runs. */
 export interface App { shell: TvShell; store: NasStore; pin: Pin; plan: PlanStore; unlock: Unlock; /** Is the TV on a network? */ readonly connected: boolean; presence: Presence; /** Which folder of a media server lies in which. */ readonly above: Map<string, string>; playable: boolean; searched: boolean; /** Plugged in when last looked. */ drives?: NasServer[]; readonly listings: Map<string, Listing>; say(text: string): void }
 export interface Listing { folder: string; entries: NasEntry[] }
-const KEEP_LISTINGS = 40, VIDEOS = /^(视频|影片|影像|videos?|vidéos?|movies?|films?|ビデオ|動画|비디오|동영상)$/i, PHOTOS = /^(图片|照片|相片|圖片|pictures?|photos?|images?|写真|画像|사진|이미지)$/i, FILMS = /^(电影|電影|movies?|films?|映画|영화)$/i, BY_FOLDER = /^(文件夹|資料夾|folders?|by folder|browse folders|dossiers?|フォルダー?|폴더)$/i;
+const KEEP_LISTINGS = 40, VIDEOS = /^(视频|影片|影像|v[ií]deos?|vidéos?|movies?|films?|pel[ií]culas?|ビデオ|動画|비디오|동영상)$/i, PHOTOS = /^(图片|照片|相片|圖片|pictures?|photos?|fotos?|images?|im[aá]genes|写真|画像|사진|이미지)$/i, FILMS = /^(电影|電影|movies?|films?|pel[ií]culas?|映画|영화)$/i, BY_FOLDER = /^(文件夹|資料夾|folders?|by folder|browse folders|carpetas?|por carpetas?|dossiers?|フォルダー?|폴더)$/i;
 const key = (device: NasServer, folder: string) => `${device.base}|${folder}`;
 /** A folder with what is known about the folders over it. */
 export function whereIs(app: App, device: NasServer, folder: string): Where {

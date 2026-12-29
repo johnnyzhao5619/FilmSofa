@@ -1,5 +1,5 @@
 /** What the app itself is written in. */
-export type Language = 'zh' | 'en' | 'fr' | 'ja' | 'ko';
+export type Language = 'zh' | 'en' | 'es' | 'fr' | 'ja' | 'ko';
 export type ErrorCode = 'invalid' | 'cancelled' | 'timeout' | 'network' | 'login' | 'permission' | 'unsupported' | 'unknown';
 export class DomainError extends Error {
   constructor(public readonly code: ErrorCode, public readonly retryable = false) { super(code); this.name = 'DomainError'; }

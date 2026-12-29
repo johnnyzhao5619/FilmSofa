@@ -1,4 +1,5 @@
 import type { Language } from '../contracts/index.ts';
+import { ES } from './words-es.ts';
 import { FR } from './words-fr.ts';
 import { JA } from './words-ja.ts';
 import { KO } from './words-ko.ts';
@@ -75,9 +76,9 @@ const WORDS = {
 } as const satisfies Record<string, readonly [string, string]>;
 export type Word = keyof typeof WORDS;
 const pick = (at: 0 | 1) => Object.fromEntries(Object.entries(WORDS).map(([word, both]) => [word, both[at]])) as Record<Word, string>;
-export const WORD_LIST: Readonly<Record<Language, Readonly<Record<Word, string>>>> = { zh: pick(0), en: pick(1), fr: FR, ja: JA, ko: KO };
+export const WORD_LIST: Readonly<Record<Language, Readonly<Record<Word, string>>>> = { zh: pick(0), en: pick(1), es: ES, fr: FR, ja: JA, ko: KO };
 /** Each language under its own name, so that everybody finds theirs. */
-export const LANGUAGES: readonly (readonly [Language, string])[] = [['zh', '简体中文'], ['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어']];
+export const LANGUAGES: readonly (readonly [Language, string])[] = [['zh', '简体中文'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어']];
 let chosen: Language = 'en', spoken = 'en';
 const tag = () => chosen === 'zh' ? 'zh-CN' : chosen;
 /** Follows the TV unless the viewer chose, in English when the TV speaks something else; returns the page's language tag. */
