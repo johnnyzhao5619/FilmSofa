@@ -88,7 +88,7 @@ export class NasStore {
   erase(video: NasVideo, book: Book): void { this.drop(video, book); this.write(BOOKS[book][0], this.positions(book).filter(p => p[0] !== nasKey(video))); }
   view(): NasView {
     const v = this.read(VIEW) as Partial<NasView> | null;
-    return { order: one(v?.order, ['name', 'date']), caption: one(v?.caption, ['medium', 'small', 'large']), resume: one(v?.resume, ['continue', 'ask', 'start', 'off']), language: one(v?.language, ['auto', 'en', 'zh', 'fr', 'ja', 'ko']), rate: one(v?.rate, [1, ...VOD_RATES]), sound: one(v?.sound, ['auto', ...TRACK_LANGUAGES]), subtitles: one(v?.subtitles, ['auto', 'off', ...TRACK_LANGUAGES]), kidsMinutes: one(v?.kidsMinutes, KIDS_MINUTES) };
+    return { order: one(v?.order, ['name', 'date']), caption: one(v?.caption, ['medium', 'small', 'large']), resume: one(v?.resume, ['continue', 'ask', 'start', 'off']), language: one(v?.language, ['auto', 'en', 'zh', 'es', 'fr', 'ja', 'ko']), rate: one(v?.rate, [1, ...VOD_RATES]), sound: one(v?.sound, ['auto', ...TRACK_LANGUAGES]), subtitles: one(v?.subtitles, ['auto', 'off', ...TRACK_LANGUAGES]), kidsMinutes: one(v?.kidsMinutes, KIDS_MINUTES) };
   }
   keepView(change: Partial<NasView>): void { this.write(VIEW, { ...this.view(), ...change }); }
   frame(): Frame {

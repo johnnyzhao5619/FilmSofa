@@ -3,7 +3,7 @@ import { t } from './words.ts';
 /** Pictures for children who cannot read yet: a sofa that looks at what is chosen, and an animal for everything without a cover. All drawn for this app. */
 type Shape = readonly [tag: 'circle' | 'rect' | 'path', fill: string, ...numbers: (number | string)[]];
 const NAMES = { circle: ['cx', 'cy', 'r'], rect: ['x', 'y', 'width', 'height', 'rx'], path: ['d'] } as const, INK = '#14213d', WHITE = '#ffffff', PLAY = 'M8 5v14l11-7Z';
-const make = <K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string>): SVGElementTagNameMap[K] => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [name, value] of Object.entries(attributes)) e.setAttribute(name, value); return e; };
+export const make = <K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string>): SVGElementTagNameMap[K] => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [name, value] of Object.entries(attributes)) e.setAttribute(name, value); return e; };
 const shapes = (all: readonly Shape[]) => all.map(([tag, fill, ...numbers]) => make(tag, { fill, stroke: 'none', ...Object.fromEntries(numbers.map((n, i) => [NAMES[tag][i]!, String(n)])) }));
 const drawing = (viewBox: string, className: string, ...parts: SVGElement[]) => { const svg = make('svg', { viewBox, class: className, 'aria-hidden': 'true' }); svg.append(...parts); return svg; };
 const eyes = (x1: number, x2: number, y: number, r: number): Shape[] => [['circle', INK, x1, y, r], ['circle', INK, x2, y, r]];

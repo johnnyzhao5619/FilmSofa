@@ -2,38 +2,70 @@
 
 Texts and pictures for Samsung Seller Office. The account owner registers, accepts the terms and submits.
 
-## Listing
+## The form, field by field
 
-**Name:** FilmSofa
+For the first release: free, United States only. The title, description, tags and "What's new" in six languages are in [listing.md](listing.md). Checked against Samsung's pages on 2026-12-28.
 
-**Short description:** Plays your own videos and photos from a USB drive, a NAS or a shared computer folder.
+| Field | Answer |
+| --- | --- |
+| Application name, type | FilmSofa, Tizen web app (.wgt). The name cannot be changed later. Default language: English |
+| Package | The signed file, renamed to something like `FilmSofa_0_1_13.wgt`: only letters, digits, spaces and `_` are allowed. Every update must be signed with the same author certificate, so keep a copy of it and its password outside this repository |
+| Category, age rating | Videos; All. The rating is for the app itself, which contains no films |
+| Languages | English, Spanish, French, Simplified Chinese, Japanese, Korean |
+| Privacy policy | `https://github.com/johnnyzhao5619/FilmSofa/blob/main/PRIVACY.md` |
+| Seller information | The account owner: name, support e-mail, home page, phone and postal address. Samsung's guide marks all of it as shown on the TV. An individual needs no registration number. The group was created on 2026-12-29, a public one for an individual. Its details are the default for the app; later changes in one do not reach the other |
+| Country, billing | United States; Free |
+| Feature: external device | Yes, a USB drive. The viewer's own videos and photos |
+| Feature: player | AVPlay, over HTTP and from the drive. Video H.264, HEVC and others; sound AAC, AC3, DTS and others; MP4, MKV and others; no DRM; subtitles "Other". Under "Other": "Plays the viewer's own files; the TV decides which video formats work. The app turns DTS core sound into AC3 and draws SRT, ASS, PGS and VobSub subtitles itself." |
+| Feature: TTS | Yes, every control has a name for Voice Guide. Heard on a TV in English on 2026-12-29 |
+| Feature: caption | **Open, see below** |
+| Features: in-app ads, Samsung Checkout, Smart View, overlay | No |
+| Verification | The interface description in Samsung's template, see below. No geo-blocking, no test account: there is no login of ours |
+| Model groups | 2022 and later (Tizen 6.5). Samsung closed certification for 2021 and older on 2026-03-09, with a notice in Seller Office. It closed 2020 and older in March 2025, so 2022 may follow in March 2027. The package itself still runs from Tizen 6.0 on |
+| Mandatory update; release with minor defects | No; yes |
 
-**Description:**
+The form has no field for a note to the testers. What they need to know, and what to put on a USB drive, is on a page of its own in the interface description.
 
-Sit down, pick up the remote and watch your own videos.
+### Still open
 
-- Plug in a USB drive and it appears on the first page. Three presses of OK and the video plays.
-- FilmSofa finds the NAS and computers in your home network by itself. No addresses to type.
-- "Continue watching" takes you back to where you stopped, with one press.
-- The next episode starts by itself, with the same subtitles, sound and speed.
-- Subtitles inside the video or in a file next to it, with size and timing you can change.
-- Choose the sound track, playback speed from 0.5× to 2×, and picture shape. Shuffle a whole folder.
-- Browse your photos, or let the TV be a photo frame. One press starts it; choose folders, order and time per photo if you like.
-- Playlists: name one, add folders or videos, and it gets its own card on the first page. Hide or move any card.
-- If a device is off, the first page says so and the rest still plays. If it goes away in the middle, the app reconnects and goes on from the same place.
-- Kids mode: big picture cards with only the videos you ticked, a time limit you set, and a PIN for the way out.
-- Folders you make private open only with the PIN.
-- English, Simplified Chinese, French, Japanese and Korean.
+- **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting. Looked up on 2026-12-29: all three questions are still "Submitted", and no title in Samsung's notices since 2017 is about captions.
+- **From a real TV:** try subtitles from a USB drive.
+- **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device, Kids mode and the page that shows one photo; tests on the computer check their names.
+- **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
+- **Older TVs: the interface passed in their browsers, not yet on a TV** (2026-12-29, on a computer, with a made-up player). Samsung lists Chromium 85 for 2022, 94 for 2023, 108 for 2024, 120 for 2025 and 130 for 2026. Of 94 interface tests all pass in 94 and 108, and 93 in 85. Chromium 120 does not start on this Mac. Found:
+  - 2022: a track with an older language code (chi, fre, ger) was called "Track 1". Fixed in 0.1.13.
+  - 2022: DTS sound is probably not converted. Both sound modules need WebAssembly SIMD, which came with Chromium 91; Samsung does not say whether its 2022 TVs have it. The app then says that the TV may not play the sound. In 94 and 108 the real modules convert DTS.
+  - 2022: HEIC photos do not open, because the browser has no `VideoDecoder` (Chromium 94). The app says so, and the photo frame leaves them out.
+  - Not tested on any TV older than 2026: playing videos, USB drives, shared folders, the remote.
+  - Samsung's Remote Test Lab has TVs from 2022 to 2025. On 2026-12-29 its site refused the page's own requests (403), so nothing was installed. The certificate for signing names one TV only, so another TV will probably refuse the package until a certificate names it too.
+- **The version** to submit is 0.1.13, signed on 2026-12-29. It is 0.1.12 with the names of languages on 2022 TVs put right; no other file in the package changed. This very file was installed over 0.1.12 on a TV (Tizen 10) the same day: it kept the devices and the watch history, and a film from a shared folder played with its subtitles, paused, jumped and ended on the list at the right place. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
+- **The privacy policy** at the address above must be the text that belongs to the submitted version. The one for 0.1.13, the same as for 0.1.12, is online since 2026-12-29.
 
-FilmSofa contains no films or channels. It only reads your files, collects no data and shows no ads. Open source under the MIT License.
+### Before other countries
 
-**Category:** Video. **Works with an external device:** yes, a USB drive, NAS or computer with the viewer's own videos. **Privacy policy:** [PRIVACY.md](../../PRIVACY.md)
+From the notices in Seller Office, read on 2026-12-29:
 
-**First release:** United States, TVs from 2021 on (Tizen 6.0 and later).
+- **China on its own.** An app in the Videos category cannot be submitted for China together with other countries, only for China alone (notice of 2018-03-13; ask whether it still holds).
+- **European Union**, so also France and Belgium: Samsung asks for a Declaration of Conformity with the European Accessibility Act, issued by the seller and attached under Service Info; Bulgaria is the exception (notice of 2025-05-11). A sample form is attached to the notice.
+
+### When paying is switched on
+
+The question after the free month, the page with the code for the phone and the card on the first page are in the app, but stay hidden until all of this is done:
+
+1. Ask Samsung whether paying on the phone after scanning a code is allowed. Until they say yes, do not submit it.
+2. The payment provider and the unlock service run. The app expects what `tests/unlock-service.ts` answers; the service signs with its own private key, which never goes into this repository.
+3. In `app/index.html`: the service's address in `unlock-service` and at the end of `connect-src`, its public key in `unlock-key`. A test fails if one of the three is missing.
+4. `PRIVACY.md`: FilmSofa goes to the internet only when somebody chooses to pay or to restore; the payment provider handles the payment; the unlock service keeps a random number for this and deletes it after 24 hours.
+5. `listing.md`: say in all six languages that paying once removes the ads for good. This page: the buying page as the fourth screenshot with its price (Kids mode moves to an earlier place), and "3rd Party Billing" in the form.
+6. Ads come in the same version or soon after: the question says "now with a few ads". Samsung's terms ask for the TV's advertising ID with every ad, so `PRIVACY.md`, "collects no data" in `listing.md` and the app's About text change first. The rules are in [the plan](../PLAN.md), section 14.
+7. Buy and restore once with the real service, a real phone and a real payment. On a TV (Tizen 10) this was tried only with a stand-in for the service.
+8. After every quarter, within 30 days: report active users and sales by territory to Samsung, then pay its 30% within 30 days of the invoice. The account owner does this.
 
 ## Pictures
 
-`node tools/store-art.mjs` draws them all again. The screenshots show the real interface with drawn sample pictures. The picture behind the player controls is also a drawing, so replace `screenshot-2-player.jpg` with one taken on a TV before submitting.
+`node tools/store-art.mjs` draws them again, except `screenshot-2-player.jpg`. The screenshots show the real interface with drawn sample pictures.
+
+`screenshot-2-player.jpg` was taken on a TV (Tizen 10, 2026-12-29) while it played a short film drawn for this, so nobody else's work is in it. The TV shows video on a layer of its own that no tool can capture. The controls and the subtitle are the TV's own picture; the film frame of the same second was put behind them.
 
 | File | Size |
 | --- | --- |
@@ -56,14 +88,16 @@ With a computer: share a folder, connect the computer to the same network as the
 
 ## Interface description
 
-`ui-description.pptx` is the "Application UI Description" Samsung asks for with every submission and every update: structure, use cases, and every screen with numbered controls. For a new version of the app, add a row to `REVISIONS` in `tools/ui-description.py`, then:
+The "Application UI Description" Samsung asks for with every submission and every update: structure, use cases, every screen with numbered controls, remote keys and languages. Samsung wants its own template filled in, with its structure kept and its instructions and examples taken out. `tools/ui-description.py` does that.
+
+The template belongs to Samsung, so neither it nor the filled file is in this repository. Download it from [this page](https://developer.samsung.com/tv-seller-office/checklists-for-distribution/application-ui-description.html) with a Samsung Account and save it as `.local/samsung-ui-template.pptx`. For a new version of the app, add a row to `REVISIONS` in the script (or change the last one, if Samsung never got it), then:
 
 ```bash
 SHOTS=1 npx playwright test shots -g "interface document"
-python3 tools/ui-description.py   # needs: pip install python-pptx==1.0.2
+python3 tools/ui-description.py   # writes .local/ui-description.pptx; needs: pip install python-pptx==1.0.2
 ```
 
-It follows the parts Samsung lists, but it is not in Samsung's own template file, which can only be downloaded with a Samsung Account. Move the slides into that template before submitting. The picture behind the player is a drawing here too.
+The first version, for 0.1.13, was filled in on 2026-12-29. The account owner looked through all 51 pages the same day, as a PDF made with LibreOffice, and approved it. It was not opened in PowerPoint. The picture behind the player is a drawing here too.
 
 In short:
 
@@ -79,7 +113,7 @@ In short:
 | Add device | Devices found; search again; "Device not listed?" to type an address | Adds and opens the device | First page |
 | Sign in | User name, password, remember | Connects | Closes the keyboard, then the page |
 | Kids mode | Half-watched videos, a card for each ticked folder or video, the sofa that picks one, a clock when there is a time limit, For parents | Opens the folder, or plays; For parents asks for the PIN | Asks with two pictures whether to leave the app |
-| Settings | Language, half-watched videos, clear watch history, manage devices, about | Opens the choice | First page |
+| Settings | FilmSofa without ads (days left of the free month), language, half-watched videos, clear watch history, manage devices, about | Opens the choice | First page |
 
 Remote keys: arrows, OK, Back, Play/Pause, Play, Pause, Stop, Rewind and Fast forward.
 

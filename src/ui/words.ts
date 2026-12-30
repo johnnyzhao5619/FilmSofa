@@ -1,4 +1,5 @@
 import type { Language } from '../contracts/index.ts';
+import { ES } from './words-es.ts';
 import { FR } from './words-fr.ts';
 import { JA } from './words-ja.ts';
 import { KO } from './words-ko.ts';
@@ -63,12 +64,21 @@ const WORDS = {
   pinDelete: ['删除', 'Delete'], pinTyped: ['已输入 {0} 位，共 4 位', '{0} of 4 digits entered'], pinSaved: ['密码已保存', 'The PIN is saved'], pinChange: ['修改密码', 'Change the PIN'], kids: ['儿童模式', 'Kids mode'], kidsNote: ['只能看你勾选的视频，看不到别的内容和设置。进入不用密码，退出才要；关掉应用再打开也一样。', 'Only the videos you ticked can be watched; everything else and the settings are out of sight. Starting needs no PIN, only leaving does, also after the app was closed.'], kidsStart: ['进入儿童模式', 'Start kids mode'],
   kidsHint: ['勾选孩子可以看的，再按最上面的“进入儿童模式”。右键打开文件夹', 'Tick what children may watch, then press Start kids mode at the top. Right opens a folder'], kidsPlaces: ['选择可以看的', 'Choose what may be watched'], kidsPin: ['退出密码', 'PIN to leave'], pinSet: ['已设置', 'Set'], pinNone: ['还没设', 'Not set yet'], kidsPick: ['我来帮你选', 'Let me pick for you'], kidsHelp: ['去叫大人来帮忙。{0}', 'Ask a grown-up to help. {0}'], kidsMinutes: ['平时每次看多久', 'Usual time'], kidsNoLimit: ['不限时', 'No limit'],
   kidsMinutesNote: ['只算真正在播放的时间。时间到了，快放完的会先放完再停；家长输入密码可以再给时间。每天重新算。', 'Only the time a video really plays counts. When it is over, a video that is nearly finished still ends; more time needs the PIN. Every day starts anew.'], kidsRest: ['看完啦，休息一会儿吧', 'All done, time for a rest'], kidsMore: ['从现在起看 {0}', 'Watch for {0} from now'], kidsEnd: ['退出儿童模式', 'Leave kids mode'], kidsLeave: ['家长设置', 'For parents'], kidsNow: ['这次看多久', 'How long this time'], kidsNowNote: ['从现在算起，只管这一次。平时的时长不变。', 'It counts from now and only this once. The usual time stays the same.'], kidsClock: ['看看还有多久', 'See how much time is left'], kidsUntil: ['看到 {0} 左右，还有 {1}', 'Until about {0}, {1} left'],
+  // the free month, paying once
+  planTitle: ['FilmSofa 无广告版', 'FilmSofa without ads'], planDays: ['免费月还剩 {0} 天', '1 ad-free day left|{0} ad-free days left'], planFree: ['免费版', 'Free version'], planFull: ['已买断', 'Paid, no ads'],
+  planNote: ['第一个月没有广告。之后所有功能照样免费用，会有少量广告；到时候也可以付一次 {0}，永远没有广告。', 'The first month has no ads. After that everything stays free, with a few ads; you will also be able to pay {0} once and have none, ever.'], neverAds: ['儿童模式里永远没有广告。', 'Kids mode never has ads.'], overTitle: ['一个月的免广告试用到了', 'Your ad-free month is over'], overNote: ['所有功能照样免费用，以后会有少量广告。付一次 {0}，就永远没有广告。', 'Everything stays free, now with a few ads. Pay {0} once and there are none, ever.'],
+  payOnce: ['一次买断，{0}', 'Pay once, {0}'], keepFree: ['继续免费用', 'Keep using it free'], paidBefore: ['已经买过了', 'I already paid'], payTitle: ['一次买断，永远没有广告', 'Pay once, no ads ever'],
+  payShort: ['{0}，不用续费', '{0}, nothing to renew'], payTax: ['美元，另加当地税', 'US dollars, plus local tax'], stepScan: ['用手机相机扫左边的码', 'Scan the code with your phone'], stepPay: ['在手机上付款', 'Pay on your phone'],
+  stepKey: ['粘贴收据里的购买码', 'Paste the key from your receipt'], stepDone: ['电视会自己变成无广告', 'This TV unlocks by itself'], codeHand: ['不能扫码？手机打开 {0}，输入 {1}', 'Can’t scan? Open {0} on your phone and enter {1}'], payTerms: ['家里最多 5 台电视都能用。不用续费，14 天内可以退。', 'Works on up to 5 TVs at home. Nothing to renew. 14-day refund.'],
+  restoreTerms: ['找不到收据？手机页面上可以用付款时的邮箱找回。\n一次购买最多用在 5 台电视上，旧电视可以在手机上移除。', 'No receipt? The phone page can find it by the email you paid with.\nOne purchase covers 5 TVs. Remove an old one on your phone.'], codeGetting: ['正在准备二维码…', 'Getting a code…'], payWait: ['正在等手机付款…', 'Waiting for your phone…'], restoreWait: ['正在等手机…', 'Waiting for your phone…'],
+  codeFailed: ['连不上互联网，拿不到二维码。请检查电视的网络，再按“再试一次”。没有互联网也能照常看视频。', 'No code: the internet cannot be reached. Check the TV’s network, then choose Try again. Your videos play without the internet as before.'], codeWaitNet: ['网络断了，正在重新连接。已经付了款也不会丢。', 'The connection was lost. Trying again… A payment you made is not lost.'], codeOver: ['这个码过期了。按“再试一次”换一个新的。', 'This code has run out. Choose Try again for a new one.'], fullThanks: ['谢谢，这台电视不会再有广告了', 'Thank you. No more ads on this TV'],
+  fullKey: ['购买码已经在收据里。换电视或重装时，用它就能恢复。', 'Your purchase key is in the receipt. Use it on another TV or after a reinstall.'], goHome: ['回首页', 'Go to the first page'],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Word = keyof typeof WORDS;
 const pick = (at: 0 | 1) => Object.fromEntries(Object.entries(WORDS).map(([word, both]) => [word, both[at]])) as Record<Word, string>;
-export const WORD_LIST: Readonly<Record<Language, Readonly<Record<Word, string>>>> = { zh: pick(0), en: pick(1), fr: FR, ja: JA, ko: KO };
+export const WORD_LIST: Readonly<Record<Language, Readonly<Record<Word, string>>>> = { zh: pick(0), en: pick(1), es: ES, fr: FR, ja: JA, ko: KO };
 /** Each language under its own name, so that everybody finds theirs. */
-export const LANGUAGES: readonly (readonly [Language, string])[] = [['zh', '简体中文'], ['en', 'English'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어']];
+export const LANGUAGES: readonly (readonly [Language, string])[] = [['zh', '简体中文'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['ja', '日本語'], ['ko', '한국어']];
 let chosen: Language = 'en', spoken = 'en';
 const tag = () => chosen === 'zh' ? 'zh-CN' : chosen;
 /** Follows the TV unless the viewer chose, in English when the TV speaks something else; returns the page's language tag. */
@@ -80,9 +90,11 @@ export function t(word: Word, ...values: (string | number)[]): string {
 }
 /** A date or time the way the viewer's language writes it. */
 export const dated = (date: Date, form: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(tag(), form).format(date);
+/** Twenty languages have two codes: films often carry the older one, and the browser of a 2022 TV knows only the newer. */
+const NEWER: Readonly<Record<string, string>> = { alb: 'sqi', arm: 'hye', baq: 'eus', bur: 'mya', chi: 'zho', cze: 'ces', dut: 'nld', fre: 'fra', geo: 'kat', ger: 'deu', gre: 'ell', ice: 'isl', mac: 'mkd', mao: 'mri', may: 'msa', per: 'fas', rum: 'ron', slo: 'slk', tib: 'bod', wel: 'cym' };
 /** The name of a language, for a track; nothing when the code means nothing. */
-export function languageName(code: string): string {
-  if (!code || code === 'und') return ''; try { const name = new Intl.DisplayNames([tag()], { type: 'language' }).of(code) ?? ''; return name.toLowerCase() === code.toLowerCase() ? '' : name; } catch { return ''; }
+export function languageName(track: string): string {
+  const code = NEWER[track.toLowerCase()] ?? track; if (!code || code === 'und') return ''; try { const name = new Intl.DisplayNames([tag()], { type: 'language' }).of(code) ?? ''; return name.toLowerCase() === code.toLowerCase() ? '' : name; } catch { return ''; }
 }
 const CODES: Readonly<Record<string, RegExp>> = { zh: /^(chi|zho|zh|cmn|yue)\b/i, en: /^(eng?)\b/i, es: /^(spa|es)\b/i, fr: /^(fre|fra|fr)\b/i, de: /^(ger|deu|de)\b/i, pt: /^(por|pt)\b/i, it: /^(ita?)\b/i, ru: /^(rus?)\b/i, ja: /^(jpn|ja)\b/i, ko: /^(kor?)\b/i };
 const NAMES: Readonly<Record<string, RegExp>> = { zh: /[中简繁]|\b(?:chs|cht|sc|tc|gb|big5)\b/i, en: /\benglish\b/i };

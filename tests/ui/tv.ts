@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { photo } from '../photo-sample.ts';
+import { unlockService } from '../unlock-service.ts';
 export const BASE = 'http://192.168.1.20:8200', HOUR = 3600000;
 const element = (id: number[], body: number[]): number[] => [...id, 0x40 | body.length >> 8, body.length & 255, ...body], words = (s: string) => [...Buffer.from(s)];
 const entry = (number: number, type: number, codec: string, name: string, language = '') => element([0xae], [...element([0xd7], [number]), ...element([0x83], [type]), ...element([0x86], words(codec)), ...element([0x53, 0x6e], words(name)), ...(language ? element([0x22, 0xb5, 0x9c], words(language)) : [])]);
@@ -34,7 +35,7 @@ export async function open(page: Page, options: Options = {}): Promise<string[]>
       appcommon: { AppCommonScreenSaverState: { SCREEN_SAVER_ON: 1, SCREEN_SAVER_OFF: 0 }, setScreenSaver(value: number, done?: () => void) { tv.saver.push(value); done?.(); } },
       avplay: {
         getState: () => state, getDuration: () => ahead ? 0 : duration, open(url: string) { ahead = 0; if (state !== 'NONE') throw new Error('a second decoder'); tv.opened.push(url); state = 'IDLE'; time = 0; rate = 1; if (refuseFiles && url.startsWith('/')) fails = 1; }, setListener(l: typeof listener) { listener = l; }, setDisplayRect() {}, setDisplayMethod(mode: string) { tv.chosen.push(mode); }, setStreamingProperty(_name: string, value: string) { ahead = Number(value); },
-        prepareAsync(done: () => void, no: (e: unknown) => void) { setTimeout(() => { if (fails > 0) { fails--; no({ name: 'NotSupportedError' }); return; } /* with a start place the TV stays IDLE and tells no time or length until it plays */ if (!ahead) state = 'READY'; done(); }, 0); }, play() { state = 'PLAYING'; if (!ahead) return; time = ahead; ahead = 0; /* it refuses that for a file it opens itself */ if (tv.opened.at(-1)!.startsWith('/')) setTimeout(() => tv.fail(), 0); }, pause() { state = 'PAUSED'; }, seekTo(ms: number, done: () => void) { tv.sought++; setTimeout(() => { time = ms; if (state === 'PLAYING' || state === 'PAUSED') listener.oncurrentplaytime?.(ms); /* the TV tells no time before it plays */ done(); }, 10); },
+        prepareAsync(done: () => void, no: (e: unknown) => void) { const mine = closed; setTimeout(() => { if (closed !== mine) return; /* closed meanwhile */ if (fails > 0) { fails--; no({ name: 'NotSupportedError' }); return; } /* with a start place the TV stays IDLE and tells no time or length until it plays */ if (!ahead) state = 'READY'; done(); }, 0); }, play() { state = 'PLAYING'; if (!ahead) return; time = ahead; ahead = 0; /* it refuses that for a file it opens itself */ if (tv.opened.at(-1)!.startsWith('/')) setTimeout(() => tv.fail(), 0); }, pause() { state = 'PAUSED'; }, seekTo(ms: number, done: () => void) { tv.sought++; setTimeout(() => { time = ms; if (state === 'PLAYING' || state === 'PAUSED') listener.oncurrentplaytime?.(ms); /* the TV tells no time before it plays */ done(); }, 10); },
         setSpeed(n: number) { rate = n; }, stop() { state = 'IDLE'; }, close() { state = 'NONE'; closed++; }, getTotalTrackInfo: () => tracks, getCurrentStreamInfo: () => tracks.slice(0, 1), setSelectTrack(type: string, index: number) { tv.chosen.push(type + index); },
       },
     } });
@@ -73,3 +74,12 @@ export async function sharedFolders(page: Page, pc = '书房电脑'): Promise<vo
       if (data.kind === 'find') reply([{ host: '192.168.1.30', name: '${pc}' }]); else if (data.kind === 'connect') { signed = data.login?.user === 'viewer' && data.login.password === 'secret'; reply('${pc}', signed ? undefined : 'signin'); }
       else if (data.kind === 'list') reply(folders[data.path], folders[data.path] ? undefined : 'missing'); else if (data.kind === 'play') reply('http://127.0.0.1:40340/' + 'a'.repeat(32) + '/video.mkv'); else if (data.kind === 'stop') reply(null); else reply(undefined, 'network'); };` }));
 }
+/** The app with an unlock service, which the real page names in the same three places. Call it before `open`. */
+export async function shop(page: Page) {
+  const address = 'https://unlock.example', state = { down: false, /** How far the service's clock is ahead. */ ahead: 0 }, service = await unlockService(() => Date.now() + state.ahead);
+  await page.route('http://127.0.0.1:4183/', async route => { const answer = await route.fetch(), body = (await answer.text()).replace(/(connect-src [^;]*)/, `$1 ${address}`).replace('name="unlock-service" content=""', `name="unlock-service" content="${address}"`).replace('name="unlock-key" content=""', `name="unlock-key" content="${service.key}"`); await route.fulfill({ response: answer, body }); });
+  await page.route(`${address}/**`, async route => { const request = route.request(); if (state.down) return route.abort(); await route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: await service.answer(request.method(), request.url(), request.headers()['authorization']?.replace('Bearer ', ''), request.postData() ?? '') }); });
+  return Object.assign(service, { state, address });
+}
+/** What the app keeps when the free month is over, and nobody was told yet. */
+export const MONTH_OVER = { 'filmsofa.plan.v1': { since: Date.UTC(2026, 0, 2), days: ['a', 'b', 'c'], over: true } };
