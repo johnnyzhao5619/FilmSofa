@@ -97,7 +97,7 @@ SHOTS=1 npx playwright test shots -g "interface document"
 python3 tools/ui-description.py   # writes .local/ui-description.pptx; needs: pip install python-pptx==1.0.2
 ```
 
-The first version, for 0.1.13, was filled in on 2026-12-29. Look through it once in PowerPoint before submitting. The picture behind the player is a drawing here too.
+The first version, for 0.1.13, was filled in on 2026-12-29. The account owner looked through all 51 pages the same day, as a PDF made with LibreOffice, and approved it. It was not opened in PowerPoint. The picture behind the player is a drawing here too.
 
 In short:
 
