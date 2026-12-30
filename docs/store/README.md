@@ -9,7 +9,7 @@ For the first release: free, United States only. The title, description, tags an
 | Field | Answer |
 | --- | --- |
 | Application name, type | FilmSofa, Tizen web app (.wgt). The name cannot be changed later. Default language: English |
-| Package | The signed file, renamed to something like `FilmSofa_0_1_12.wgt`: only letters, digits, spaces and `_` are allowed. Every update must be signed with the same author certificate, so keep a copy of it and its password outside this repository |
+| Package | The signed file, renamed to something like `FilmSofa_0_1_13.wgt`: only letters, digits, spaces and `_` are allowed. Every update must be signed with the same author certificate, so keep a copy of it and its password outside this repository |
 | Category, age rating | Videos; All. The rating is for the app itself, which contains no films |
 | Languages | English, Spanish, French, Simplified Chinese, Japanese, Korean |
 | Privacy policy | `https://github.com/johnnyzhao5619/FilmSofa/blob/main/PRIVACY.md` |
@@ -30,7 +30,7 @@ The form has no field for a note to the testers. What they need to know, and wha
 
 - **Caption.** Samsung does not accept apps without "Caption" and TTS for TVs under the rules of the FCC, so in practice for the United States. By "Caption" it means closed captions of internet video, "not subtitles", and it asks for a video title and address. FilmSofa has no video of its own. It shows the subtitles in the viewer's files and changes their size and timing, but not their colour, font, opacity, edge or background. None of Samsung's pages says what a player for the viewer's own files should answer. Samsung was asked on 2026-12-28 in the 1:1 Q&A; wait for the answer before submitting. Looked up on 2026-12-29: all three questions are still "Submitted", and no title in Samsung's notices since 2017 is about captions.
 - **From a real TV:** try subtitles from a USB drive.
-- **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device and Kids mode, whose buttons a test on the computer checks for names, and the page that shows one photo, which gives the photo's title and date as its name but has no such test.
+- **Voice Guide in English: passed** on a TV (Tizen 10, 2026-12-29). The account owner heard 29 controls read aloud: the first page, settings with their values, the exit question, a folder, the player and its settings. Not listened to: Add device, Kids mode and the page that shows one photo; tests on the computer check their names.
 - **Voice Guide speaks one language.** With the TV's menu in English it was silent on the app in Chinese, and the TV's Chinese, Spanish and French voices ended without a word when asked directly. FilmSofa follows the language of the TV unless the viewer picks another one, so nothing in the app was changed. Not tried: the TV's menu in another language.
 - **Older TVs: the interface passed in their browsers, not yet on a TV** (2026-12-29, on a computer, with a made-up player). Samsung lists Chromium 85 for 2022, 94 for 2023, 108 for 2024, 120 for 2025 and 130 for 2026. Of 94 interface tests all pass in 94 and 108, and 93 in 85. Chromium 120 does not start on this Mac. Found:
   - 2022: a track with an older language code (chi, fre, ger) was called "Track 1". Fixed in 0.1.13.
