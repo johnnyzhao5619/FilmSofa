@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { at, BASE, DRIVE, HOUR, mediaServer, MONTH_OVER, open, playing, press, sharedFolders, shop, tv } from './tv.ts';
 // Pictures for the store and for looking at the design: SHOTS=1 npx playwright test shots
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } }); // a TV shows them
 const NAS = { base: BASE, control: BASE + '/ctl/ContentDir', name: 'Home NAS' }, PC = { base: 'smb://192.168.1.30', control: 'smb://192.168.1.30', name: 'Study PC' };
 const film = (id: string, title: string, picture: boolean) => ({ video: { kind: 'video', id, title, url: `${BASE}/MediaItems/${id}.mp4`, durationMs: HOUR, resolution: '1920×1080', format: 'MP4', picture: picture ? `${BASE}/Thumbnails/${id}.jpg` : '', date: '' }, folder: '20', device: NAS });
 /** Nine landscapes, made here so that no picture of anybody is needed. */

@@ -15,7 +15,7 @@ from PIL import Image, ImageFont
 root = pathlib.Path(__file__).resolve().parent.parent
 shots, version = root / "dist/shots/ui", json.loads((root / "package.json").read_text("utf-8"))["version"]
 # A new row for every submission: file version, date, changes, author, app version.
-REVISIONS = [("1.0", "2026-12-29", "First version", "Weijia Zhao", "0.1.13")]
+REVISIONS = [("1.0", "2027-01-01", "First version", "Weijia Zhao", "0.1.14")]
 assert REVISIONS[-1][4] == version, "add a row to REVISIONS for this version of the app"
 
 prs = Presentation(root / ".local/samsung-ui-template.pptx"); prs.core_properties.title, prs.core_properties.author = "FilmSofa: Application UI Description", REVISIONS[-1][3]
@@ -94,7 +94,7 @@ for shape in [s for s in HISTORY.shapes if s.has_table]: shape._element.getparen
 table(HISTORY, LEFT, 2.12, (0.9, 1.3, 3.2, 1.7, 1.9), ("Version", "Date", "Description", "Author", "Related App Version"), REVISIONS, 11)
 
 # 2. UI structure
-slide = page("UI Structure", "Tree of all screens"); text(slide, LEFT, 1.7, WIDE, 0.55, ["Return always goes back to the box above, to the same place on it. On the First page, Return opens “Exit FilmSofa?”. A video also opens the Player from the First page and from Private folders; a folder also opens from Private folders."], 11, "Description")
+slide = page("UI Structure", "Tree of all screens"); text(slide, LEFT, 1.7, WIDE, 0.55, ["Return goes back to the box above, to the same place on it. On the First page it opens “Exit FilmSofa?”, or stops a search for a video. A video also opens the Player from the First page and Private folders; a folder also opens from Private folders."], 11, "Description")
 def node(x, y, w, label, dark):
     shape = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, *(Inches(v) for v in (x, y, w, 0.4))); shape.name = f"Screen {label}"; shape.adjustments[0] = 0.15; shape.shadow.inherit = False; shape.fill.solid(); paint(shape.fill.fore_color, NAVY if dark else T.BACKGROUND_1); shape.line.color.rgb = NAVY; shape.line.width = Pt(0.75)
     f = shape.text_frame; f.margin_left = f.margin_right = Inches(0.03); f.margin_top = f.margin_bottom = 0; f.vertical_anchor = MSO_ANCHOR.MIDDLE; write(f, [label], 9, T.BACKGROUND_1 if dark else T.TEXT_1, PP_ALIGN.CENTER); f.paragraphs[0].runs[0].font.bold = dark; return shape

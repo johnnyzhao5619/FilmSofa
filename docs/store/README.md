@@ -97,13 +97,13 @@ SHOTS=1 npx playwright test shots -g "interface document"
 python3 tools/ui-description.py   # writes .local/ui-description.pptx; needs: pip install python-pptx==1.0.2
 ```
 
-The first version, for 0.1.13, was filled in on 2026-12-29. The account owner looked through all 51 pages the same day, as a PDF made with LibreOffice, and approved it. It was not opened in PowerPoint. Fill it in again for 0.1.14 before submitting: it still names 0.1.13, and long lists now have a bar. The picture behind the player is a drawing here too.
+The file for 0.1.14 was filled in on 2027-01-01, and the account owner approved it the same day. They had approved the one for 0.1.13, all 51 pages, on 2026-12-29. Since then pages 2 and 4 have other words (version, date, Back during a search), and 12 pages have new pictures: the bar of long pages, the version number, and the clock of the day. It was looked through as a PDF made with LibreOffice, not in PowerPoint. The picture behind the player is a drawing here too.
 
 In short:
 
 | Page | What is there | OK | Back |
 | --- | --- | --- | --- |
-| First page | Continue watching, Tidy up; Photo frame, Videos, Films, playlists, Edit first page; My devices (USB drives, network devices, Add device); Kids mode; Settings | Plays on, starts playing one after the other, or opens the page | Asks "Exit FilmSofa?". Back or "Stay" returns, "Exit" ends the app |
+| First page | Continue watching, Tidy up; Photo frame, Videos, Films, playlists, Edit first page; My devices (USB drives, network devices, Add device); Kids mode; Settings | Plays on, starts playing one after the other, or opens the page | Stops looking for a video, if that is going on; else asks "Exit FilmSofa?". Back or "Stay" returns, "Exit" ends the app |
 | Folder | Shuffle, slideshow, add to photo frame, sort order, refresh; folders; videos with length and where you stopped; photos | Opens the folder or the photo, or plays the video | One folder up, to the same place |
 | Photo | The photo; its name, date and folder for five seconds; Left and Right change it, Down opens options | Starts and stops the slideshow | The folder or the photo frame page |
 | Edit first page | A row for each card, New playlist | Opens the card's page, or asks for a name | First page |
