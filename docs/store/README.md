@@ -38,8 +38,8 @@ The form has no field for a note to the testers. What they need to know, and wha
   - 2022: HEIC photos do not open, because the browser has no `VideoDecoder` (Chromium 94). The app says so, and the photo frame leaves them out.
   - Not tested on any TV older than 2026: playing videos, USB drives, shared folders, the remote.
   - Samsung's Remote Test Lab has TVs from 2022 to 2025. On 2026-12-29 its site refused the page's own requests (403), so nothing was installed. The certificate for signing names one TV only, so another TV will probably refuse the package until a certificate names it too.
-- **The version** to submit is 0.1.13, signed on 2026-12-29. It is 0.1.12 with the names of languages on 2022 TVs put right; no other file in the package changed. This very file was installed over 0.1.12 on a TV (Tizen 10) the same day: it kept the devices and the watch history, and a film from a shared folder played with its subtitles, paused, jumped and ended on the list at the right place. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
-- **The privacy policy** at the address above must be the text that belongs to the submitted version. The one for 0.1.13, the same as for 0.1.12, is online since 2026-12-29.
+- **The version** to submit is 0.1.14, signed on 2027-01-01. It is 0.1.13 with the nineteen faults put right that were found while reading the code. This very file was installed over 0.1.13 on a TV (Tizen 10) the same day: it kept the devices and the watch history. Two films from a shared folder each played with their own subtitles, one file of them in an older encoding; the subtitles stayed after a jump back, OK paused and went on, and a long list showed its bar. The account owner then tried the rest with their own devices and found all in order: a private folder on a media server, a film from "Continue watching", OK right after the photo frame was opened, Back during a search, and a USB drive that was pulled out and put back. Not tried on a TV: two shared computers at once, a media server that numbers its folders anew, and the PIN after the clock was set back; tests on the computer check these. If the answer about Caption changes the app, give it a new number, sign again and fill in the interface description again.
+- **The privacy policy** at the address above must be the text that belongs to the submitted version. The one online since 2026-12-29 is for 0.1.12 to 0.1.14.
 
 ### Before other countries
 
@@ -97,7 +97,7 @@ SHOTS=1 npx playwright test shots -g "interface document"
 python3 tools/ui-description.py   # writes .local/ui-description.pptx; needs: pip install python-pptx==1.0.2
 ```
 
-The first version, for 0.1.13, was filled in on 2026-12-29. The account owner looked through all 51 pages the same day, as a PDF made with LibreOffice, and approved it. It was not opened in PowerPoint. The picture behind the player is a drawing here too.
+The first version, for 0.1.13, was filled in on 2026-12-29. The account owner looked through all 51 pages the same day, as a PDF made with LibreOffice, and approved it. It was not opened in PowerPoint. Fill it in again for 0.1.14 before submitting: it still names 0.1.13, and long lists now have a bar. The picture behind the player is a drawing here too.
 
 In short:
 

@@ -6,7 +6,7 @@
 
 ![首页：继续观看和我的设备](docs/store/screenshot-1-home.jpg)
 
-**现在的状态：** 0.1.13 正在准备提交三星商店，还没有上架。在一台 2026 年系统（Tizen 10）的真电视上陆续试过：自动查找设备，播放 NAS、共享文件夹和 U 盘里的视频，NAS 照片和电子相框，私密文件夹、播放单、儿童模式和英文语音朗读。U 盘里的字幕和照片还没有在真电视上试；更早的电视只在电脑上用 2022 到 2024 年电视的浏览器版本测过界面。进度和未核实的事项见[方案](docs/PLAN.md)。
+**现在的状态：** 0.1.14 正在准备提交三星商店，还没有上架。在一台 2026 年系统（Tizen 10）的真电视上陆续试过：自动查找设备，播放 NAS、共享文件夹和 U 盘里的视频，NAS 照片和电子相框，私密文件夹、播放单、儿童模式和英文语音朗读。U 盘里的字幕和照片还没有在真电视上试；更早的电视只在电脑上用 2022 到 2024 年电视的浏览器版本测过界面。进度和未核实的事项见[方案](docs/PLAN.md)。
 
 - 插上 U 盘自动出现；第一次打开自动查找家里的 NAS 和电脑，需要密码时才问。
 - “继续观看”按一下接着看，自动播放下一集，可以随机播放。
@@ -42,7 +42,7 @@ npm run package
 
 FilmSofa plays your own videos and shows your photos, also as a photo frame, on a Samsung TV (2022 and later) with just the remote: from a USB drive, a home NAS, or a folder shared by a computer. It speaks English, Simplified Chinese, Spanish, French, Japanese and Korean.
 
-Version 0.1.13 is being prepared for the Samsung store and is not in it yet. Tried so far on one real TV (Tizen 10, the system of 2026): finding devices, videos from a NAS, a shared folder and a USB drive, photos from a NAS and the photo frame, private folders, playlists, kids mode, and Voice Guide in English. Subtitles and photos on a USB drive are still untested on a TV; for older TVs only the interface was tested, on a computer, in the browser versions of 2022 to 2024. See the [store texts](docs/store/listing.md) and the [privacy policy](PRIVACY.md).
+Version 0.1.14 is being prepared for the Samsung store and is not in it yet. Tried so far on one real TV (Tizen 10, the system of 2026): finding devices, videos from a NAS, a shared folder and a USB drive, photos from a NAS and the photo frame, private folders, playlists, kids mode, and Voice Guide in English. Subtitles and photos on a USB drive are still untested on a TV; for older TVs only the interface was tested, on a computer, in the browser versions of 2022 to 2024. See the [store texts](docs/store/listing.md) and the [privacy policy](PRIVACY.md).
 
 ## 许可
 
