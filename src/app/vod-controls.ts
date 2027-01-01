@@ -29,8 +29,9 @@ export class VodControls {
     const wanted = () => focusId ? [...this.content.querySelectorAll<HTMLElement>('[data-focus-id]')].find(n => n.dataset.focusId === focusId && !n.closest('[hidden]')) : undefined;
     if (!this.hidden) { wanted()?.focus(); return; }
     this.hidden = false; this.content.hidden = false; this.wake.hidden = true; this.panel.classList.remove('vod-controls-hidden');
-    const candidates = [...this.content.querySelectorAll<HTMLButtonElement>('button[data-focus-id]:not(:disabled)')].filter(n => !n.closest('[hidden]'));
-    (wanted() ?? candidates.find(n => n.dataset.focusId === this.focusId) ?? candidates.find(n => n.dataset.focusId === 'nas-toggle') ?? candidates[0])?.focus();
+    // While a video opens or has ended Pause is off: then the player itself puts the focus where it belongs, never on Previous or Settings.
+    const candidates = [...this.content.querySelectorAll<HTMLButtonElement>('button[data-focus-id]:not(:disabled)')].filter(n => !n.closest('[hidden]')), toggle = candidates.find(n => n.dataset.focusId === 'nas-toggle');
+    (wanted() ?? (toggle && (candidates.find(n => n.dataset.focusId === this.focusId) ?? toggle)))?.focus();
   }
   back(): boolean { return this.hide(); }
   key(event: KeyboardEvent): boolean {
@@ -40,7 +41,7 @@ export class VodControls {
     const enter = event.key === 'Enter' || event.keyCode === 13;
     const direction = ['ArrowLeft', 'Left'].includes(event.key) || event.keyCode === 37 ? -1 : ['ArrowRight', 'Right'].includes(event.key) || event.keyCode === 39 ? 1 : 0;
     // Enter toggles once (never on repeat); Left/Right start a timeline preview; Up/Down only wake.
-    if (enter) { if (!event.repeat) { this.direct.toggle(); this.show(); } return true; }
+    if (enter) { if (!event.repeat) { this.direct.toggle(); this.show('nas-toggle'); /* the next OK plays on */ } return true; }
     if (direction && this.direct.seek(direction)) { this.show('player-timeline'); return true; }
     if (!event.repeat) this.show();
     return true;

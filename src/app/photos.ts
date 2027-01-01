@@ -9,7 +9,7 @@ import { button, el } from '../ui/dom.ts';
 import { formats, screenPhoto } from '../ui/photo-canvas.ts';
 import { dated, t, type Word } from '../ui/words.ts';
 import { choose } from './dialogs.ts';
-import { readFolder, trouble, type App } from './library.ts';
+import { present, readFolder, trouble, type App } from './library.ts';
 import { onScreen, openNasPlayer } from './nas-player.ts';
 const BAR_MS = 5000, RETRY_MS = 30000, SLOW_MS = 700, BLACK_MS = 8000, MAX_LOST = 3, MAX_BAD = 200, SWAP_AFTER = 5;
 /** What follows what. A folder goes round; a show only has what it already showed before it. */
@@ -26,8 +26,8 @@ export function framePhotos(app: App, places: readonly FramePlace[], { order, ki
   const { store } = app, secret = store.range('private').places, inPrivate = store.open && places.every(p => store.hidden(p, secret)), closed = (where: Where) => !inPrivate && store.hidden(where, secret), only = inTurn(), one = inTurn(), items: Shown[] = [], closing = new AbortController(); let walk: PhotoWalk | undefined;
   const list = (device: NasServer, folder: string) => only(() => readFolder(app, device, folder, closing.signal));
   /** A drive may come back under another name: the one that has the folder is meant. */
-  async function present(place: FramePlace): Promise<FramePlace> {
-    if (!isUsb(place.device)) return place; const drives = (await usb().drives()).sort((a, b) => Number(b.base === place.device.base) - Number(a.base === place.device.base));
+  async function found(place: FramePlace): Promise<FramePlace | undefined> {
+    if (!isUsb(place.device)) return only(() => present(app, place, closing.signal)).catch(() => place); const drives = (await usb().drives()).sort((a, b) => Number(b.base === place.device.base) - Number(a.base === place.device.base));
     for (const device of drives) try { await list(device, place.folder); return { ...place, device }; } catch { /* another drive */ } return place;
   }
   const wanted = (entry: NasPhoto | NasVideo) => entry.kind === 'photo' ? kinds !== 'videos' && !formats.refused(entry.format) : kinds !== 'photos' && app.playable && !skip?.(entry);
@@ -35,7 +35,7 @@ export function framePhotos(app: App, places: readonly FramePlace[], { order, ki
     round: false, device: places[0]?.device, only, label: () => '', end() { closing.abort(); walk?.stop(); }, go() { walk?.go(); }, again(index) { walk?.stop(); walk = undefined; items.length = Math.min(items.length, Math.max(0, index)); },
     item: index => one(async () => {
       while (index >= 0 && items.length <= index) {
-        walk ??= new PhotoWalk(await Promise.all(places.filter(p => !closed(p)).map(present)), list, { order, wanted, closed, waits }); const next = await walk.next(); if (!next) { const { failure } = walk; walk = undefined; if (failure) throw failure; return undefined; } items.push(next);
+        walk ??= new PhotoWalk((await Promise.all(places.filter(p => !closed(p)).map(found))).filter((p): p is FramePlace => !!p), list, { order, wanted, closed, waits }); const next = await walk.next(); if (!next) { const { failure } = walk; walk = undefined; if (failure) throw failure; return undefined; } items.push(next);
       }
       return items[index];
     }),
@@ -112,12 +112,13 @@ export function openPhotos(app: App, run: PhotoRun, start: number, playing: bool
     function reveal(): void { bar.hidden = false; words(); clearTimeout(barTimer); barTimer = setTimeout(() => { bar.hidden = true; words(); }, BAR_MS); }
     /** The player shows a video and gives the screen back at its end. The viewer's own Back ends the whole show. */
     async function film(video: NasVideo, at: number): Promise<void> {
-      stage.replaceChildren(); bar.hidden = true; words(); while (panel.inert && !gone()) await new Promise(done => setTimeout(done, 100)); if (gone() || index !== at) return; let ended = false;
+      stage.replaceChildren(); bar.hidden = true; words(); while ((panel.inert || away) && !gone()) await new Promise(done => setTimeout(done, 100)); if (gone() || index !== at) return; let ended = false;
       panel.classList.add('filming');
       await run.only(() => new Promise<void>(done => openNasPlayer(shell, video, { label: '', resume: false, step: async () => undefined }, { store, from: 0, finished: () => { ended = true; }, closed: done })));
       if (!ended) { void shell.closeOwnedBranch(owner); return; } while (panel.inert && !gone()) await new Promise(done => setTimeout(done, 20)); if (gone()) return; panel.classList.remove('filming'); onScreen.player = mine; await go(at + 1, 1);
     }
-    function toggle(): void { playing = !playing; keepAwake(playing); if (playing) void go(index + 1, 1); else { turn++; clearTimeout(advance); clearTimeout(slow); } reveal(); }
+    /** A show that is still looking for its first photo cannot be paused: it would stay black. */
+    function toggle(): void { if (playing && !shot) { reveal(); return; } playing = !playing; keepAwake(playing); if (playing) void go(index + 1, 1); else { turn++; clearTimeout(advance); clearTimeout(slow); } reveal(); }
     function options(): void {
       const frame = store.frame(), rows = FRAME_ROWS.filter(r => r.show);
       choose(shell, 'photo-options', t('photoOptions'), '', rows.map(r => [`${t(r.name)} · ${r.label(frame)}`, () => chooseRow(app, r, () => { words(); if (r.id === 'fit') void go(index, 1); else later(store.frame().seconds * 1000, index + 1); })] as const));

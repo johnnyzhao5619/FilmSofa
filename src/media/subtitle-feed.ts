@@ -14,7 +14,7 @@ export class SubtitleFeed {
   /** What is on the screen at this moment of the film. */
   at(nowMs: number): SubtitleItem[] {
     const jumped = nowMs > this.now + LOST_MS; this.now = nowMs; if (!this.run || nowMs < this.from || nowMs > this.until + LOST_MS && (jumped || this.settled)) this.start();
-    this.items = this.items.filter(i => i.endMs > nowMs - KEEP_MS); return this.items.filter(i => i.startMs <= nowMs && nowMs < i.endMs);
+    this.from = Math.max(this.from, nowMs - KEEP_MS); this.items = this.items.filter(i => i.endMs > nowMs - KEEP_MS); return this.items.filter(i => i.startMs <= nowMs && nowMs < i.endMs);
   }
   close(): void { this.run = -1; this.items = []; }
   private start(): void { if (this.run < 0) return; this.items = []; this.settled = false; this.until = this.from = Math.max(0, this.now - BEFORE_MS); void this.pump(++this.run); }

@@ -5,7 +5,7 @@ import type { KeyManagerDataApi } from './keymanager-data-api.ts';
 import { keyManagerDataApi } from './samsung.ts';
 import { usb, type UsbFile } from './usb.ts';
 export interface ShareLogin { host: string; user: string; password: string }
-export type ShareRequest = { kind: 'connect'; host: string; login: { user: string; password: string } | undefined } | { kind: 'list' | 'head' | 'play'; path: string; usb?: boolean } | { kind: 'read'; path: string; at: number; length: number } | { kind: 'file'; path: string; limit: number; whole: boolean } | { kind: 'stop' } | { kind: 'find'; hosts: string[] };
+export type ShareRequest = { kind: 'connect'; host: string; login: { user: string; password: string } | undefined } | { kind: 'list'; host: string; path: string } | { kind: 'head' | 'play'; /** Without one it is a file on a USB drive. */ host?: string; path: string } | { kind: 'read'; host: string; path: string; at: number; length: number } | { kind: 'file'; host: string; path: string; limit: number; whole: boolean } | { kind: 'stop' } | { kind: 'find'; hosts: string[] };
 export interface ShareAnswer { id: number; value?: unknown; issue?: SmbIssue }
 /** What the worker asks the page: only the page can open files on a USB drive. */
 export type DriveQuestion = { ask: number } & ({ kind: 'open'; path: string } | { kind: 'read'; file: number; at: number; length: number } | { kind: 'close'; file: number });
@@ -45,12 +45,12 @@ export class ShareLogins {
   }
 }
 export class NasShare {
-  private worker: Worker | undefined; private last = 0; private connected = ''; private readonly pending = new Map<number, (answer: ShareAnswer) => void>();
+  private worker: Worker | undefined; private last = 0; private readonly connected = new Set<string>(); private readonly pending = new Map<number, (answer: ShareAnswer) => void>();
   constructor(private readonly create: () => Worker, readonly logins: ShareLogins) {}
   private call<T>(request: ShareRequest, signal?: AbortSignal): Promise<T> {
     if (!this.worker) {
       this.worker = this.create(); this.worker.onmessage = (event: MessageEvent<ShareAnswer | DriveQuestion>) => { if ('ask' in event.data) void this.drive(event.data); else this.pending.get(event.data.id)?.(event.data); };
-      this.worker.onerror = () => { this.worker?.terminate(); this.worker = undefined; this.connected = ''; for (const [id, done] of this.pending) done({ id, issue: 'network' }); };
+      this.worker.onerror = () => { this.worker?.terminate(); this.worker = undefined; this.connected.clear(); for (const [id, done] of this.pending) done({ id, issue: 'network' }); };
     }
     const id = ++this.last; return new Promise((resolve, reject) => {
       const end = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); this.pending.delete(id); }, abort = () => { end(); reject(new DomainError('cancelled')); }, timer = setTimeout(() => { end(); reject(new DomainError('timeout')); }, BUDGET_MS);
@@ -69,21 +69,21 @@ export class NasShare {
     if (worker === this.worker) worker?.postMessage({ ask: question.ask, ...(value ? { value } : {}) } satisfies DriveAnswer);
   }
   async connect(host: string, login: ShareLogin | undefined, signal?: AbortSignal): Promise<NasServer> {
-    this.connected = ''; const name = await this.call<string>({ kind: 'connect', host, login: login && { user: login.user, password: login.password } }, signal); this.connected = host; return shareServer(host, name);
+    this.connected.delete(host); const name = await this.call<string>({ kind: 'connect', host, login: login && { user: login.user, password: login.password } }, signal); this.connected.add(host); return shareServer(host, name);
   }
-  private async ready(base: string, signal?: AbortSignal): Promise<void> { if (base.startsWith('usb:')) return; const host = hostOf(base); if (this.connected !== host || !this.worker) await this.connect(host, this.logins.read(host), signal); }
-  async list(server: NasServer, folder: string, signal: AbortSignal): Promise<NasEntry[]> { await this.ready(server.base, signal); return parseShareEntries(await this.call({ kind: 'list', path: folder }, signal), server.base, folder); }
+  private async ready(base: string, signal?: AbortSignal): Promise<void> { if (base.startsWith('usb:')) return; const host = hostOf(base); if (!this.connected.has(host)) await this.connect(host, this.logins.read(host), signal); }
+  async list(server: NasServer, folder: string, signal: AbortSignal): Promise<NasEntry[]> { await this.ready(server.base, signal); return parseShareEntries(await this.call({ kind: 'list', host: hostOf(server.base), path: folder }, signal), server.base, folder); }
   async find(own: string, signal: AbortSignal): Promise<NasServer[]> { return (await this.call<{ host: string; name: string }[]>({ kind: 'find', hosts: lanHosts(own) }, signal)).map(x => shareServer(x.host, x.name)); }
   /** Is there something at this address? Asked beside the connection in use, which it leaves alone. A TV that cannot ask does not say no. */
   async answers(host: string): Promise<boolean> { try { return (await this.call<{ host: string }[]>({ kind: 'find', hosts: [host] })).some(x => x.host === host); } catch (error) { return coded(error) === 'unsupported'; } }
   /** The loopback address the TV's player opens for one file; the previous one stops working. */
-  async play(url: string, signal: AbortSignal): Promise<string> { await this.ready(url, signal); return this.call({ kind: 'play', path: this.place(url), usb: url.startsWith('usb:') }, signal); }
-  private place(url: string): string { const path = sharePath(fileUrl(url)); return url.startsWith('usb:') ? `${hostOf(url)}/${path}` : path; }
-  async head(url: string, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'head', path: this.place(url), usb: url.startsWith('usb:') }, signal); }
+  async play(url: string, signal: AbortSignal): Promise<string> { await this.ready(url, signal); return this.call({ kind: 'play', ...this.place(url) }, signal); }
+  private place(url: string): { host?: string; path: string } { const path = sharePath(fileUrl(url)), host = hostOf(url); return url.startsWith('usb:') ? { path: `${host}/${path}` } : { host, path }; }
+  async head(url: string, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'head', ...this.place(url) }, signal); }
   /** A piece of a file, for its subtitles; `stop` closes the file. */
-  async read(url: string, at: number, length: number, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'read', path: this.place(url), at, length }, signal); }
+  async read(url: string, at: number, length: number, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'read', host: hostOf(url), path: sharePath(fileUrl(url)), at, length }, signal); }
   /** The start of a file, or with `whole` all of it; one longer than the limit is refused. Never touches what is playing. */
-  async file(url: string, limit: number, whole: boolean, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'file', path: this.place(url), limit, whole }, signal); }
+  async file(url: string, limit: number, whole: boolean, signal: AbortSignal): Promise<Uint8Array> { await this.ready(url, signal); return this.call({ kind: 'file', host: hostOf(url), path: sharePath(fileUrl(url)), limit, whole }, signal); }
   async stop(): Promise<void> { if (this.worker) await this.call({ kind: 'stop' }).catch(() => {}); }
 }
 let shared: NasShare | undefined;

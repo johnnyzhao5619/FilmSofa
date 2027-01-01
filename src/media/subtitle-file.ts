@@ -2,11 +2,14 @@ import type { SubtitleBlock, SubtitleTrack } from './matroska-subtitles.ts';
 /** a subtitle file on its own (SRT, ASS, SSA), read the way a film's own subtitles are, so the same feed shows it. */
 export interface SubtitleFile { track: SubtitleTrack; read(track: SubtitleTrack, fromMs: number): AsyncGenerator<{ ms: number; block?: SubtitleBlock }> }
 const MAX_LINES = 20000, LONGEST_MS = 60000;
-/** Chinese files often come in the older encodings; `traditional` says which of the two to try first. */
+/** Chinese files often come in the older encodings; `traditional` says which of the two to try first. Western ones may pass for Chinese too, but then the characters stand alone between letters.
+ * shortcut: older Japanese, Korean and Cyrillic files are still shown wrong, ask for the viewer's language when somebody has such files. */
 export function subtitleWords(bytes: Uint8Array, traditional = false): string {
-  const wide = bytes[0] === 0xff && bytes[1] === 0xfe ? ['utf-16le'] : bytes[0] === 0xfe && bytes[1] === 0xff ? ['utf-16be'] : [];
-  for (const name of [...wide, 'utf-8', ...(traditional ? ['big5', 'gb18030'] : ['gb18030', 'big5'])]) try { return new TextDecoder(name, { fatal: true }).decode(bytes); } catch { /* another encoding */ }
-  return new TextDecoder().decode(bytes);
+  const read = (name: string, fatal = false) => new TextDecoder(name, { fatal }).decode(bytes), count = (text: string, what: RegExp) => text.match(what)?.length ?? 0;
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return read('utf-16le'); if (bytes[0] === 0xfe && bytes[1] === 0xff) return read('utf-16be');
+  const plain = read('utf-8'), broken = count(plain, /\ufffd/g); if (!broken || count(plain, /[\u0080-\ufffc]/g) > broken) return plain; // also one that is cut off or damaged
+  for (const name of traditional ? ['big5', 'gb18030'] : ['gb18030', 'big5']) try { const text = read(name, true); if (count(text, /[\u3400-\u9fff]{2,}/g) * 2 > count(text, /[\u3400-\u9fff]+/g)) return text; } catch { /* another encoding */ }
+  return read('windows-1252');
 }
 const clock = (h: string | undefined, m: string, s: string, part: string) => (Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s)) * 1000 + Math.round(Number(`0.${part}`) * 1000);
 function srt(text: string): SubtitleBlock[] {

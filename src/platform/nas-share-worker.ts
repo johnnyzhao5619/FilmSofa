@@ -7,19 +7,21 @@ import type { DriveAnswer, DriveQuestion, ShareAnswer, ShareRequest } from './na
 /** every connection to a Windows, Mac or NAS share lives here. It reads only, and plays through the TV's own loopback address. */
 const PORT = 40340, CONNECT_MS = 5000, ANSWER_MS = 20000, SCAN_MS = 1200, PARALLEL = 48, HEAD = 262144;
 const sockets = shareSockets(), random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
-let target: { host: string; login: SmbLogin | undefined } | undefined, client: Promise<SmbClient> | undefined, stopServer: (() => void) | undefined, playing: { path: string; item: RelayItem; file: string; plan?: Promise<DtsPlan | undefined> } | undefined;
+/** One connection for each computer: looking into a second one must not end the video that plays from the first. */
+const links = new Map<string, { login: SmbLogin | undefined; client?: Promise<SmbClient> }>();
+let stopServer: (() => void) | undefined, playing: { path: string; item: RelayItem; file: string; plan?: Promise<DtsPlan | undefined> } | undefined;
 const need = () => { if (!sockets) throw new SmbError('unsupported'); return sockets; };
 async function signIn(host: string, login: SmbLogin | undefined): Promise<SmbClient> {
   const transport = await need().connect(host, CONNECT_MS, ANSWER_MS); try { return await SmbClient.connect(transport, host, login, random); } catch (error) { transport.close(); throw error; }
 }
-function current(): Promise<SmbClient> {
-  if (!target) return Promise.reject(new SmbError('signin'));
-  if (!client) { const mine = signIn(target.host, target.login); client = mine; mine.catch(() => { if (client === mine) client = undefined; }); } return client;
+function current(host: string): Promise<SmbClient> {
+  const link = links.get(host); if (!link) return Promise.reject(new SmbError('signin'));
+  if (!link.client) { const mine = link.client = signIn(host, link.login); mine.catch(() => { if (link.client === mine) delete link.client; }); } return link.client;
 }
-function drop(): void { void client?.then(c => c.close(), () => {}); client = undefined; }
-/** A NAS closes connections that were idle: one new sign-in, then the error counts. */
-async function fresh<T>(use: (client: SmbClient) => Promise<T>): Promise<T> {
-  try { return await use(await current()); } catch (error) { if (!(error instanceof SmbError) || error.code !== 'network') throw error; drop(); return use(await current()); }
+function drop(host: string): void { const link = links.get(host); void link?.client?.then(c => c.close(), () => {}); delete link?.client; }
+/** A NAS closes connections that were idle: one new sign-in, then the error counts. Of several that read at once the first one makes it, for all of them. */
+async function fresh<T>(host: string, use: (client: SmbClient) => Promise<T>): Promise<T> {
+  const mine = current(host); try { return await use(await mine); } catch (error) { if (!(error instanceof SmbError) || error.code !== 'network') throw error; if (links.get(host)?.client === mine) drop(host); return use(await current(host)); }
 }
 /** the playing file, opened once more for its subtitles. */
 let text: { path: string; client: SmbClient; file: Promise<SmbFile> } | undefined;
@@ -52,25 +54,25 @@ const drive: ShareReader = {
   release: async file => { post({ ask: ++questions, kind: 'close', file: file.tree }); },
 };
 const post = (message: ShareAnswer | DriveQuestion) => (self as unknown as { postMessage(message: ShareAnswer | DriveQuestion): void }).postMessage(message);
-const from = <T>(isDrive: boolean | undefined, use: (reader: ShareReader) => Promise<T>): Promise<T> => isDrive ? use(drive) : fresh(use);
+const from = <T>(host: string | undefined, use: (reader: ShareReader) => Promise<T>): Promise<T> => host === undefined ? use(drive) : fresh(host, use);
 async function answer(request: ShareRequest): Promise<unknown> {
   switch (request.kind) {
-    case 'connect': { shut(); drop(); target = { host: request.host, login: request.login }; const c = await current(); return c.server; }
-    case 'list': return fresh(async c => { const { share, path } = split(request.path); return share ? c.list(share, path) : (await c.shares()).map(name => ({ name, folder: true, size: 0 })); });
-    case 'head': return from(request.usb, async c => { const { share, path } = split(request.path), file = await c.open(share, path); try { const bytes = await c.read(file, 0, HEAD), plan = playing?.file === request.path ? await playing.plan : undefined; return plan ? patch(plan, bytes, 0) : bytes; } finally { await c.release(file); } });
+    case 'connect': { drop(request.host); links.set(request.host, { login: request.login }); const c = await current(request.host); return c.server; }
+    case 'list': return fresh(request.host, async c => { const { share, path } = split(request.path); return share ? c.list(share, path) : (await c.shares()).map(name => ({ name, folder: true, size: 0 })); });
+    case 'head': return from(request.host, async c => { const { share, path } = split(request.path), file = await c.open(share, path); try { const bytes = await c.read(file, 0, HEAD), plan = playing?.file === request.path ? await playing.plan : undefined; return plan ? patch(plan, bytes, 0) : bytes; } finally { await c.release(file); } });
     case 'play': {
-      stopServer?.(); quiet(); const path = `/${Array.from(random(16), x => x.toString(16).padStart(2, '0')).join('')}/video.${/\.(\w{1,5})$/.exec(request.path)?.[1]?.toLowerCase() ?? 'bin'}`; const mine: NonNullable<typeof playing> = playing = { path, item: split(request.path), file: request.path }, sound = soundOf(mine);
+      stopServer?.(); quiet(); const { host } = request, path = `/${Array.from(random(16), x => x.toString(16).padStart(2, '0')).join('')}/video.${/\.(\w{1,5})$/.exec(request.path)?.[1]?.toLowerCase() ?? 'bin'}`; const mine: NonNullable<typeof playing> = playing = { path, item: split(request.path), file: request.path }, sound = soundOf(mine);
       // Each request opens the file itself; the first one also renews a connection the NAS has dropped.
-      let port = PORT; const serve = (socket: RelaySocket) => { void relay(socket, asked => path === asked ? mine.item : undefined, () => request.usb ? Promise.resolve(drive) : fresh(async c => { await c.shareExists(mine.item.share); return c; }), sound); };
+      let port = PORT; const serve = (socket: RelaySocket) => { void relay(socket, asked => path === asked ? mine.item : undefined, () => host === undefined ? Promise.resolve(drive) : fresh(host, async c => { await c.shareExists(mine.item.share); return c; }), sound); };
       // A Worker that broke leaves its port taken until the app restarts: the next one takes the port after it.
       for (;; port++) try { stopServer = need().listen(port, serve); break; } catch (error) { if (port >= PORT + 7) throw error; }
       return `http://127.0.0.1:${port}${path}`;
     }
-    case 'read': return fresh(async c => {
+    case 'read': return fresh(request.host, async c => {
       if (text?.path !== request.path || text.client !== c) { shut(); const { share, path } = split(request.path); text = { path: request.path, client: c, file: c.open(share, path) }; }
       try { return await partReader(c, await text.file)(request.at, request.length); } catch (error) { shut(); throw error; }
     });
-    case 'file': return fresh(async c => { const { share, path } = split(request.path), file = await c.open(share, path); try { if (request.whole && file.size > request.limit) throw new SmbError('unsupported'); return await partReader(c, file)(0, Math.min(file.size, request.limit)); } finally { await c.release(file); } });
+    case 'file': return fresh(request.host, async c => { const { share, path } = split(request.path), file = await c.open(share, path); try { if (request.whole && file.size > request.limit) throw new SmbError('unsupported'); return await partReader(c, file)(0, Math.min(file.size, request.limit)); } finally { await c.release(file); } });
     case 'stop': shut(); stopServer?.(); quiet(); stopServer = playing = undefined; return true;
     case 'find': {
       const s = need(), found: { host: string; name: string }[] = []; let next = 0;

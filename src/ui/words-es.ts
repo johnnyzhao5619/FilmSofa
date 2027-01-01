@@ -14,7 +14,7 @@ export const ES: Readonly<Record<Word, string>> = {
   hintUsb: 'Conecta una unidad USB', hintUsbMore: 'Usa el puerto USB de la parte posterior o lateral del televisor. Aparece aquí en unos segundos.',
   hintShare: 'Comparte una carpeta de una computadora o un NAS', hintShareMore: 'Activa ahí el uso compartido de archivos, usa la misma red que el televisor y elige “Agregar dispositivo”.',
   deviceAway: 'Sin conexión', deviceMoved: '{0} cambió de dirección de red y ya se encontró de nuevo', movedAsk: '¿{0} cambió de dirección?', movedNote: 'La dirección anterior no responde, pero un dispositivo con el mismo nombre sí. Si es el mismo, conserva sus carpetas marcadas, el historial y la contraseña guardada.', movedYes: 'Sí, es el mismo', movedNo: 'No, es otro', skipped: '{0} no está conectado; se reproduce lo demás', watchedTo: 'Visto hasta {0}', watched: 'Visto', left: 'Quedan {0}',
-  gone: 'Este video ya no está donde estaba', usbGone: 'No se encuentra la unidad USB. Vuelve a conectarla e inténtalo de nuevo',
+  gone: 'Este video ya no está donde estaba', folderGone: 'Esta carpeta ya no está donde estaba', usbGone: 'No se encuentra la unidad USB. Vuelve a conectarla e inténtalo de nuevo',
   // files
   folders: '{0} carpeta|{0} carpetas', videos: '{0} video|{0} videos', reading: 'Leyendo {0} de {1}', noVideos: 'Aquí no hay videos', empty: 'Aquí no hay videos ni fotos',
   random: 'Aleatorio', randomSearch: 'Eligiendo un video…', refresh: 'Actualizar', more: 'Más', byName: 'Por nombre', byDate: 'Más recientes primero', otherUser: 'Cambiar de usuario',

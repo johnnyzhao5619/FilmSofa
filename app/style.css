@@ -13,7 +13,10 @@ body.playing-media { background: transparent; }
 body.playing-media #pages { visibility: hidden; }
 /* The TV cuts a hole for the video through everything behind the player element, the body's colour too. */
 #pages { position: relative; z-index: 0; background: var(--night); height: 1080px; overflow-x: hidden; overflow-y: auto; outline: none; }
-#pages::-webkit-scrollbar, .strip::-webkit-scrollbar, .devices::-webkit-scrollbar, #overlays > section::-webkit-scrollbar { display: none; }
+.strip::-webkit-scrollbar, .devices::-webkit-scrollbar { display: none; }
+/* A thin bar at the side says that there is more below. */
+#pages::-webkit-scrollbar, #overlays > section::-webkit-scrollbar { width: 10px; }
+#pages::-webkit-scrollbar-thumb, #overlays > section::-webkit-scrollbar-thumb { border-radius: 5px; background: var(--dusk); }
 #pages > p { margin: 96px; color: var(--dusk); }
 #pages > button { margin: 0 96px; }
 h1, h2, h3, p { margin: 0; }

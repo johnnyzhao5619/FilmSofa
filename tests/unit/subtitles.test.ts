@@ -7,6 +7,7 @@ import { MatroskaSubtitles, type SubtitleTrack } from '../../src/media/matroska-
 import { PgsDecoder, vobPicture, vobSetup } from '../../src/media/picture-subtitles.ts';
 import { useLanguage } from '../../src/ui/words.ts';
 import { SubtitleFeed } from '../../src/media/subtitle-feed.ts';
+import { subtitleFile, subtitleWords } from '../../src/media/subtitle-file.ts';
 // the subtitles that the TV's player cannot show, read from the film's own file.
 const size = (n: number) => n < 127 ? [0x80 | n] : n < 16000 ? [0x40 | n >> 8, n & 255] : [0x10 | n >> 24, n >> 16 & 255, n >> 8 & 255, n & 255];
 const el = (id: number[], ...body: (number[] | Uint8Array)[]) => { const inside = Buffer.concat(body.map(b => Buffer.from(b))); return Buffer.concat([Buffer.from([...id, ...size(inside.length)]), inside]); };
@@ -86,4 +87,15 @@ test('without a choice the track in the viewer’s language is shown, then the f
   const track = (language: string, name: string, usual: boolean) => ({ language, name, usual }) as SubtitleTrack, a = track('eng', '', true), b = track('und', '简英双语', false), c = track('chi', '', false), d = track('jpn', 'Signs', false), f = track('fre', '', false);
   useLanguage('auto', 'zh-CN'); assert.equal(usualSubtitle([a, b, c]), b); assert.equal(usualSubtitle([a, c]), c); assert.equal(usualSubtitle([d, a]), a); assert.equal(usualSubtitle([d]), d); assert.equal(usualSubtitle([]), undefined);
   useLanguage('auto', 'en-US'); assert.equal(usualSubtitle([c, a]), a); useLanguage('auto', 'fr-FR'); assert.equal(usualSubtitle([a, f]), f); // the texts are English there, the subtitles still French
+});
+test('after going far back the lines of that place are there again', async () => {
+  const two = (n: number) => String(n).padStart(2, '0'), stamp = (s: number) => `00:${two(Math.floor(s / 60))}:${two(s % 60)},000`, file = subtitleFile(words(Array.from({ length: 40 }, (_, i) => `${i + 1}\n${stamp(i * 5)} --> ${stamp(i * 5 + 5)}\nLine at ${i * 5}\n`).join('\n')), '')!, feed = new SubtitleFeed(file, file.track);
+  const until = async (ms: number, wanted: string) => { let seen = ''; for (let i = 0; i < 100 && seen !== wanted; i++) { await new Promise(r => setTimeout(r, 10)); seen = feed.at(ms).map(i => 'line' in i ? i.line.spans.map(s => s.text).join('') : '').join(); } assert.equal(seen, wanted); };
+  try { for (const s of [0, 30, 60, 90, 120]) { await until(s * 1000 + 1000, `Line at ${s}`); await new Promise(r => setTimeout(r, 300)); /* it reads ahead four times a second */ } await until(4000, 'Line at 0'); await until(95000, 'Line at 95'); await until(70000, 'Line at 70'); } finally { feed.close(); }
+});
+test('subtitle files in older encodings: Western ones are not taken for Chinese, and the other way round', () => {
+  const latin = (s: string) => Uint8Array.from([...s].map(c => ({ '’': 0x92, '…': 0x85, 'œ': 0x9c }[c] ?? c.charCodeAt(0))));
+  for (const said of ['I don’t know. It’s fine.', 'Déjà vu, ça va ? Ma sœur est créée…', '« CAFÉ\u00a0» « À\u00a0toi\u00a0! »', '¿Qué pasó, señor? ¡Mañana!', 'Größe, übermäßig']) assert.equal(subtitleWords(latin(said)), said);
+  const gb = Uint8Array.from([0xc4, 0xe3, 0xba, 0xc3, 0xa3, 0xac, 0x4a, 0x6f, 0x68, 0x6e, 0xa1, 0xa3, 0xca, 0xc0, 0xbd, 0xe7]), big5 = Uint8Array.from([0xa7, 0x41, 0xa6, 0x6e, 0xa1, 0x41, 0xa5, 0x40, 0xac, 0xc9]); assert.equal(subtitleWords(gb), '你好，John。世界'); assert.equal(subtitleWords(big5, true), '你好，世界');
+  assert.equal(subtitleWords(words('Déjà 你好')), 'Déjà 你好'); assert.equal(subtitleWords(words('你好世界').subarray(0, 11)), '你好世\ufffd'); assert.equal(subtitleWords(Uint8Array.from([0xff, 0xfe, 0x60, 0x4f, 0x41, 0])), '你A'); // cut off in the middle, and UTF-16
 });

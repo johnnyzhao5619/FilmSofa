@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { Usb, type FilesystemApi } from '../../src/platform/usb.ts';
+import { Usb, usb, type FilesystemApi } from '../../src/platform/usb.ts';
 import { NasShare, ShareLogins } from '../../src/platform/nas-share.ts';
 import { besideSubtitles, listNas } from '../../src/platform/nas-client.ts';
 import { sharePath, usbServer, type NasVideo } from '../../src/contracts/nas.ts';
@@ -44,4 +44,9 @@ test('the worker reads a USB file through the page, and closes it there', async 
   assert.match(await share.play(url, signal), /^http:\/\/127\.0\.0\.1:4034\d\/[a-f0-9]{32}\/video\.mkv$/); await share.stop(); await new Promise(r => setTimeout(r, 20)); assert.equal(log.open, 0);
   await assert.rejects(share.head('usb://removable_sda1/none.mkv', signal), { code: 'network' });
   const films = await listNas(usbServer('removable_sda1'), 'Films', signal) as NasVideo[], [text] = await besideSubtitles(films[0]!, signal); assert.equal(text?.track.language, 'en');
+});
+test('the subtitle file beside a film is read with a file of its own, and the film stays open', async () => {
+  const { api, log } = fake(); let opened = 0; const counted: FilesystemApi = { ...api, openFile: (path, mode) => { if (path.endsWith('.mkv')) opened++; return api.openFile(path, mode); } }; const before = usb(); before.release(); (before as unknown as { api: FilesystemApi }).api = counted;
+  const url = 'usb://removable_sda1/Films/100%25%20%231.mkv', video = { url, beside: [{ url: url.replace('.mkv', '.en.srt'), name: 'en' }] } as NasVideo, piece = (at: number) => usb().read(url, at, 200000), [one, beside, two] = await Promise.all([piece(0), besideSubtitles(video, new AbortController().signal), piece(200000)]);
+  assert.deepEqual([Buffer.compare(one, FILM.subarray(0, 200000)), Buffer.compare(two, FILM.subarray(200000, 400000)), beside.length, opened, log.open], [0, 0, 1, 1, 1]); usb().release(); await new Promise(r => setTimeout(r, 5)); assert.equal(log.open, 0);
 });

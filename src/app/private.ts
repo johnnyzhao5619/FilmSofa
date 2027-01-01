@@ -1,8 +1,9 @@
 import type { PageRoute } from '../contracts/navigation.ts';
 import { isUsb } from '../contracts/nas.ts';
+import type { FramePlace } from '../platform/nas-store.ts';
 import { button, el, symbol, wire } from '../ui/dom.ts';
 import { t } from '../ui/words.ts';
-import { openPlace, type App } from './library.ts';
+import { openPlace, trouble, type App } from './library.ts';
 import { pickDevice } from './pick.ts';
 import { newPin, pinChoice, pinQuestion } from './pin.ts';
 import { filmStrip } from './recents.ts';
@@ -15,8 +16,9 @@ export function pinPage(app: App, route: PageRoute): HTMLElement {
 /** The private folders and what was watched of them. */
 export function privatePage(owner: ResourceOwner, app: App): HTMLElement {
   const { store } = app, node = el('section', 'page'), status = el('p', 'status', t('privateNote')), rows = el('div', 'rows'), tools = el('div', 'tools'); status.setAttribute('role', 'status'); let reading: AbortController | undefined;
-  const film = filmStrip(app, 'private', { status, begin: () => { reading?.abort(); return reading = new AbortController(); }, changed: empty => { film.draw(film.items(undefined)); if (empty) node.querySelector<HTMLElement>(`[data-focus-id="${rows.children.length ? 'private-0' : 'private-edit'}"]`)!.focus(); } });
-  rows.append(...store.range('private').places.map((place, i) => { const b = button(`private-${i}`, '', () => { void openPlace(app, place); }); b.className = 'row'; b.append(symbol(LOCKED), el('span', 'row-name', place.title), el('span', 'row-note', isUsb(place.device) ? t('usb') : place.device.name)); return b; }));
+  const begin = () => { reading?.abort(); return reading = new AbortController(); }, film = filmStrip(app, 'private', { status, begin, changed: empty => { film.draw(film.items(undefined)); if (empty) node.querySelector<HTMLElement>(`[data-focus-id="${rows.children.length ? 'private-0' : 'private-edit'}"]`)!.focus(); } });
+  const open = async (place: FramePlace) => { const { signal } = begin(); status.textContent = t('opening'); try { const there = await openPlace(app, place, signal); if (!signal.aborted) status.textContent = there ? '' : t('folderGone'); } catch (error) { if (!signal.aborted) status.textContent = trouble(error, place.device); } };
+  rows.append(...store.range('private').places.map((place, i) => { const b = button(`private-${i}`, '', () => { void open(place); }); b.className = 'row'; b.append(symbol(LOCKED), el('span', 'row-name', place.title), el('span', 'row-note', isUsb(place.device) ? t('usb') : place.device.name)); return b; }));
   tools.append(button('private-edit', t('frameFolder'), () => { void pickDevice(app, owner, 'private', status); }), button('private-pin', t('pinChange'), () => newPin(app, () => {})));
   // From the strip Down goes to the next row by place on the screen, from there on line by line.
   film.draw(film.items(undefined)); wire([...[...rows.querySelectorAll('button')].map(b => [b]), [...tools.querySelectorAll('button')]]); const top = rows.querySelector('button') ?? tools.querySelector('button')!; delete top.dataset.up; tools.dataset.focusRow = ''; rows.querySelectorAll<HTMLElement>('button').forEach(b => { b.dataset.focusRow = ''; });

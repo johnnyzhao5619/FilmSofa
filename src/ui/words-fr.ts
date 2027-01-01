@@ -14,7 +14,7 @@ export const FR: Readonly<Record<Word, string>> = {
   hintUsb: 'Branchez une clé ou un disque USB', hintUsbMore: 'Utilisez le port USB à l’arrière ou sur le côté du téléviseur. L’appareil apparaît ici après quelques secondes.',
   hintShare: 'Partagez un dossier d’un ordinateur ou d’un NAS', hintShareMore: 'Activez-y le partage de fichiers, utilisez le même réseau que le téléviseur, puis choisissez «\u00a0Ajouter un appareil\u00a0».',
   deviceAway: 'Non connecté', deviceMoved: '{0} a changé d’adresse réseau et a été retrouvé', movedAsk: '{0} a-t-il changé d’adresse\u00a0?', movedNote: 'Son ancienne adresse ne répond pas, mais un appareil du même nom répond. Si c’est le même, ses dossiers cochés, son historique et son mot de passe enregistré le suivent.', movedYes: 'Oui, c’est le même', movedNo: 'Non, un autre', skipped: '{0} n’est pas connecté\u00a0; lecture du reste', watchedTo: 'Vu jusqu’à {0}', watched: 'Déjà vu', left: 'Reste {0}',
-  gone: 'Cette vidéo n’est plus à sa place', usbGone: 'La clé USB est introuvable. Rebranchez-la, puis réessayez',
+  gone: 'Cette vidéo n’est plus à sa place', folderGone: 'Ce dossier n’est plus à sa place', usbGone: 'La clé USB est introuvable. Rebranchez-la, puis réessayez',
   // files
   folders: '{0} dossier|{0} dossiers', videos: '{0} vidéo|{0} vidéos', reading: 'Lecture de {0} sur {1}', noVideos: 'Il n’y a pas de vidéo ici', empty: 'Il n’y a ni vidéo ni photo ici',
   random: 'Lecture aléatoire', randomSearch: 'Choix d’une vidéo…', refresh: 'Actualiser', more: 'Plus', byName: 'Tri par nom', byDate: 'Plus récentes d’abord', otherUser: 'Changer d’utilisateur',

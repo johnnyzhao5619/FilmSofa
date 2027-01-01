@@ -15,7 +15,7 @@ export async function pickDevice(app: App, owner: ResourceOwner, kind: RangeKind
   const { shell, store } = app, drives = await usb().drives(); if (owner.signal.aborted) return;
   const open = async (device: FramePlace['device'], title: string, photos: boolean) => {
     if (!photos || !device.base.startsWith('http:')) { void shell.navigate({ page: 'pick', kind, device, folder: '', title }); return; }
-    status.textContent = t('opening'); try { const folder = await photoFolder(device, owner.signal); if (owner.signal.aborted) return; status.textContent = folder ? '' : t('noPhotos'); if (folder) void shell.navigate({ page: 'pick', kind, device, folder, title: t('photosTitle') }); } catch (error) { if (!owner.signal.aborted) status.textContent = trouble(error, device); }
+    status.textContent = t('opening'); try { const folder = await photoFolder(app, device, owner.signal); if (owner.signal.aborted) return; status.textContent = folder ? '' : t('noPhotos'); if (folder) void shell.navigate({ page: 'pick', kind, device, folder, title: t('photosTitle') }); } catch (error) { if (!owner.signal.aborted) status.textContent = trouble(error, device); }
   };
   const ways = [...drives, ...store.devices()].flatMap(device => { const name = deviceName(device, drives); return kind === 'private' && device.base.startsWith('http:') ? [[`${name} · ${t('kindsVideos')}`, device, name, false], [`${name} · ${t('photosTitle')}`, device, name, true]] as const : [[name, device, name, kind === 'photos']] as const; });
   if (ways.length === 1) { const [[, device, name, photos]] = ways as [typeof ways[number]]; await open(device, name, photos); return; }
@@ -38,11 +38,11 @@ export function pickPage(owner: ResourceOwner, app: App, route: Extract<PageRout
     marks.push(() => b.setAttribute('aria-pressed', String(over() || store.chosen(kind, place)))); return b;
   }
   function show(listing: Listing, focusId?: string): void {
-    const at = whereIs(app, device, listing.folder), above = device.base.startsWith('http:') ? { above: [listing.folder, ...at.above ?? []] } : {}; marks = []; inner.clear();
-    const entries = sorted(app, listing.entries).filter(e => e.kind === 'folder' ? kind === 'private' || !store.hidden({ device, folder: e.id, ...above }) : e.kind === 'video' && one);
+    const at = whereIs(app, device, listing.folder); marks = []; inner.clear();
+    const entries = sorted(app, listing.entries).filter(e => e.kind === 'folder' ? kind === 'private' || !store.hidden(whereIs(app, device, e.id)) : e.kind === 'video' && one);
     // shortcut: every row at once; draw in steps like files.ts when somebody ticks in folders of thousands.
     rows.replaceChildren(...(ready ? [start] : []), ...(kind === 'private' && !folder ? [] : [line('pick-whole', { ...at, title: route.title }, t('pickWhole', route.title), '')]), ...entries.map((entry, i) => {
-      const id = `pick-${i}`; inner.set(id, entry); return entry.kind === 'video' ? line(id, { ...at, title: entry.title, film: entry }, entry.title, t('kindsVideos')) : line(id, { device, folder: entry.id, title: entry.title, ...above }, entry.title, '›');
+      const id = `pick-${i}`; inner.set(id, entry); return entry.kind === 'video' ? line(id, { ...at, title: entry.title, film: entry }, entry.title, t('kindsVideos')) : line(id, { ...whereIs(app, device, entry.id), title: entry.title }, entry.title, '›');
     }));
     marks.push(() => { start.disabled = !store.range(kind).places.length; }); for (const mark of marks) mark(); const buttons = [...rows.querySelectorAll('button')]; wire(buttons.map(b => [b])); status.textContent = t(!entries.length ? 'pickNone' : kind === 'kids' ? 'kidsHint' : 'pickHint');
     const first = buttons.find(b => b.dataset.focusId === focusId) ?? buttons.find(b => b.dataset.focusId === 'pick-0') ?? buttons.find(b => b !== start); if (first) node.dataset.initialFocusId = first.dataset.focusId!; if (node.isConnected && !document.querySelector('#overlays>section')) first?.focus();

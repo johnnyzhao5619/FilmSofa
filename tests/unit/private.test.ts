@@ -14,6 +14,18 @@ test('a folder lies in another by its path, or on a media server by the folders 
   assert.ok(inside({ device: nas, folder: '30', above: ['20'] }, { device: nas, folder: '20' })); assert.ok(!inside({ device: nas, folder: '201' }, { device: nas, folder: '20' })); assert.ok(!inside({ device: nas, folder: 'a/b' }, at('a')));
   assert.ok(inside({ device: { ...usb, base: 'usb://removable_sdb1', control: 'usb://removable_sdb1' }, folder: 'a/b' }, at('a')), 'the same drive under another label');
 });
+test('a media server that numbers its folders anew does not open a private folder, nor let children into another one', () => {
+  const on = (folder: string, above: string[], path?: string[], extra: object = {}) => ({ device: nas, folder, above, title: path?.[0] ?? '', ...(path ? { path } : {}), ...extra }), top = ['Folder', 'Videos'], secret = on('30', ['20', '2', '0'], ['秘密', ...top]), other = on('31', ['20', '2', '0'], ['动画', ...top]);
+  assert.ok(inside(on('77', ['31', '20'], ['里面', '秘密', ...top]), secret)); assert.ok(inside(on('31', ['20'], ['秘密', ...top]), secret)); assert.ok(!inside(on('30', ['20'], ['动画', ...top]), secret), 'its old number is another folder now'); assert.ok(!inside(on('9', ['8'], ['秘密', 'Music']), secret)); assert.ok(inside(on('30', []), secret), 'by number as long as one of the two has no names');
+  const store = new NasStore(memory()); store.tick('private', secret); store.tick('kids', other); assert.ok(store.hidden(on('31', ['20'], ['秘密', ...top]))); assert.ok(store.forKids(on('30', ['20'], ['动画', ...top]))); assert.ok(!store.forKids(on('31', ['20'], ['别的', ...top])));
+  const one = { ...film('x'), url: 'http://192.168.1.20:8200/x.mp4', durationMs: HOUR }; store.tick('kids', on('20', ['2'], top, { film: one })); assert.ok(store.forKids(on('44', ['2'], top), one)); assert.ok(!store.forKids(on('20', ['2'], ['别的', 'Videos']), one)); assert.ok(!store.forKids(on('50', ['44'], ['深', ...top]), one));
+  store.observe(one, 600000, HOUR, '30', nas, ['20'], ['动画', ...top]); assert.deepEqual(store.recent()[0]!.path, ['动画', ...top]);
+});
+test('folders that were chosen before names were kept get theirs when they are seen, and a new number when they have one', () => {
+  const store = new NasStore(memory()), old = (folder: string, title: string) => ({ device: nas, folder, title, above: ['20'] }), seen = (folder: string, ...path: string[]) => ({ device: nas, folder, above: ['20', '2'], path }); store.tick('private', old('30', '秘密')); store.tick('films', old('31', '电影')); store.tick('videos', old('32', '旅行'));
+  store.meet([seen('30', '秘密', 'F'), seen('31', '别的', 'F')]); assert.deepEqual(store.range('private').places[0]!.path, ['秘密', 'F']); assert.equal(store.range('films').places[0]!.path, undefined, 'another name: nobody knows which folder was meant');
+  store.meet([seen('30', '电影', 'F'), seen('35', '秘密', 'F')]); assert.deepEqual(store.range('private').places.map(p => [p.folder, p.above]), [['35', ['20', '2']]]); assert.deepEqual(store.range('videos').places.map(p => p.folder), ['32']);
+});
 test('what becomes private leaves the sets and the records of everybody, and shows its own only while open', () => {
   const store = new NasStore(memory()); store.observe(film('x/in/a'), 700000, HOUR, 'x/in', usb); store.observe(film('y/b'), 600000, HOUR, 'y', usb); store.tick('videos', at('x/in')); store.tick('kids', at('x')); store.tick('kids', at('y')); store.tick('photos', at('x'));
   assert.equal(store.tick('private', at('x')), true); assert.deepEqual(titles(store.recent()), ['b']); assert.deepEqual(titles(store.recent('private')), ['a']); assert.deepEqual([store.range('videos'), store.range('kids'), store.range('photos')].map(r => r.places.map(p => p.folder)), [[], ['y'], []]);
@@ -43,7 +55,7 @@ test('ticking a folder takes the ticks inside it along', () => {
 test('the PIN is kept as a hash, and guessing has to wait, also after a restart', () => {
   const data = memory(); let now = 1e12; const pin = new Pin(data, () => now); assert.ok(!pin.known); assert.ok(!pin.set('12a4')); assert.ok(pin.set('4826')); assert.ok(![...data.kept.values()].join().includes('4826')); assert.ok(pin.check('4826'));
   for (let i = 0; i < 5; i++) { assert.equal(pin.waitMs(), 0); assert.ok(!pin.check('0000')); } const later = new Pin(data, () => now); assert.equal(later.waitMs(), 60000); assert.ok(!later.check('4826'), 'not even the right one'); now += 60000; assert.ok(!later.check('0000')); assert.equal(later.waitMs(), 60000);
-  now -= 1e9; assert.equal(later.waitMs(), 60000, 'a clock set back does not lock for days'); now += 1e9 + 60000; assert.ok(later.check('4826')); assert.ok(!later.check('0000')); assert.equal(later.waitMs(), 0);
+  now -= 1e9; assert.equal(later.waitMs(), 60000, 'a clock set back does not lock for days'); now += 59000; assert.equal(new Pin(data, () => now).waitMs(), 1000, 'the wait goes on after a restart'); assert.ok(!later.check('4826')); now += 1000; assert.equal(later.waitMs(), 0); assert.ok(later.check('4826')); assert.ok(!later.check('0000')); assert.equal(later.waitMs(), 0);
 });
 test('a show stays out of closed folders at any depth, and takes one single video of a folder', async () => {
   const tree: Record<string, NasEntry[]> = { a: [{ kind: 'folder', id: 'a/x', title: 'x' }, { kind: 'folder', id: 'a/ok', title: 'ok' }, film('a/1')], 'a/x': [film('a/x/no')], 'a/ok': [film('a/ok/2'), { kind: 'folder', id: 'a/ok/z', title: 'z' }], 'a/ok/z': [film('a/ok/z/no')], b: [film('b/3'), film('b/4')] };

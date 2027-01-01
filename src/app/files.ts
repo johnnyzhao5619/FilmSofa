@@ -24,8 +24,8 @@ const quality = (video: NasVideo) => { const width = Number(video.resolution.spl
 /** One folder. With pictures (media servers draw them) videos are tiles, else lines, so that long names stay readable. Photos are always tiles. */
 export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRoute, { page: 'files' }>): HTMLElement {
   const { device, folder } = route, node = el('section', 'page'), status = el('p', 'status'), tools = el('div', 'tools'), folders = el('div'), videos = el('div'), photos = el('div', 'photo-tiles'), small = thumbs(owner, document.getElementById('pages')!); status.setAttribute('role', 'status');
-  let listing: Listing | undefined, entries: Listing['entries'] = [], shown = 0, tiles = false, marks: (() => void)[] = [], reading: AbortController | undefined;
-  const begin = () => { reading?.abort(); return reading = new AbortController(); }, act = (id: string, label: string, action: () => void) => button(id, label, () => { if (!owner.signal.aborted) action(); });
+  let listing: Listing | undefined, entries: Listing['entries'] = [], shown = 0, tiles = false, marks: (() => void)[] = [], reading: AbortController | undefined, /** Ends the search for a random video: something else was pressed. */ unsearch = () => {};
+  const begin = () => { unsearch(); reading?.abort(); return reading = new AbortController(); }, act = (id: string, label: string, action: () => void) => button(id, label, () => { if (owner.signal.aborted) return; unsearch(); action(); });
   const random = app.store.kids ? pickButton('files-random', t('kidsPick'), () => { void shuffle(); }) : act('files-random', t('random'), () => { void shuffle(); }), order = act('files-order', '', () => { app.store.keepView({ order: app.store.view().order === 'date' ? 'name' : 'date' }); show(listing!, 'files-order'); });
   const { store } = app, { kids } = store, place = () => ({ ...whereIs(app, device, listing!.folder), title: route.title }), inFrame = () => store.chosen('photos', place()), hidden = store.hidden(whereIs(app, device, folder));
   const slides = act('files-slides', t('slideshow'), () => openPhotos(app, framePhotos(app, [place()]), 0, true));
@@ -49,13 +49,13 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
   const refreshMarks = () => { if (!owner.signal.aborted) for (const mark of marks) mark(); };
   function card(entry: Listing['entries'][number], id: string): HTMLButtonElement {
     const look = Number(id.slice(5)), name = el('span', 'row-name', entry.title);
-    if (kids && entry.kind === 'folder') { const kid = kidCard(id, look, entry.title, false, () => { void app.shell.navigate({ page: 'files', device, folder: entry.id, title: entry.title }); }), { card } = kid; covers.folder(kid, device, entry.id); card.setAttribute('aria-label', t('folder', entry.title)); return card; }
+    if (kids && entry.kind === 'folder') { const kid = kidCard(id, look, entry.title, false, () => { void app.shell.navigate({ page: 'files', device, folder: entry.id, title: entry.title }); }), { card } = kid; covers.folder(kid, whereIs(app, device, entry.id)); card.setAttribute('aria-label', t('folder', entry.title)); return card; }
     if (entry.kind === 'folder') { const b = act(id, '', () => { void app.shell.navigate({ page: 'files', device, folder: entry.id, title: entry.title }); }); b.className = tiles ? 'tile-folder' : 'row'; b.append(symbol(FOLDER), name); b.setAttribute('aria-label', t('folder', entry.title)); return b; }
     if (entry.kind === 'photo') {
       const b = act(id, '', () => { const all = photosOf(entries); openPhotos(app, folderPhotos(device, route.title, all), all.indexOf(entry), false); }), cover = el('span', 'cover'); b.className = 'tile photo-tile'; b.setAttribute('aria-label', entry.title); cover.append(symbol(PHOTO)); b.append(cover);
       if (!entry.picture) small(cover, entry); else { const image = el('img'); image.alt = ''; image.loading = 'lazy'; image.decoding = 'async'; image.referrerPolicy = 'no-referrer'; image.onerror = () => { image.remove(); small(cover, entry); }; image.src = entry.picture; cover.append(image); } return b;
     }
-    const watch = () => playVideo(app, device, listing!.folder, filmsOf(entries), entry, refreshMarks), kid = kids ? kidCard(id, look, entry.title, true, watch) : undefined, b = kid?.card ?? act(id, '', watch), note = el('span', 'row-note'), bar = el('progress'); bar.setAttribute('aria-hidden', 'true');
+    const watch = () => { unsearch(); playVideo(app, device, listing!.folder, filmsOf(entries), entry, refreshMarks); }, kid = kids ? kidCard(id, look, entry.title, true, watch) : undefined, b = kid?.card ?? act(id, '', watch), note = el('span', 'row-note'), bar = el('progress'); bar.setAttribute('aria-hidden', 'true');
     const mark = () => {
       const { at, length, done } = app.store.progress(entry), words = [done ? t('watched') : at ? t('watchedTo', clockTime(at / 1000)) : '', length ? clockTime(length / 1000) : '', quality(entry)].filter(Boolean).join(' · ');
       note.textContent = words; bar.hidden = !at || !length; bar.max = length || 1; bar.value = at; b.classList.toggle('seen', done); b.setAttribute('aria-label', [entry.title, words].filter(Boolean).join(', '));
@@ -71,8 +71,8 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
   const number = (id: string | undefined) => Number(/^file-(\d+)$/.exec(id ?? '')?.[1] ?? -1);
   const near = (event: FocusEvent) => { const index = number((event.target as HTMLElement).dataset.focusId); if (index >= 0 && shown < entries.length && index >= shown - PHOTO_COLUMNS * 4) draw(shown + CHUNK); };
   function show(read: Listing, focusId?: string): void {
-    listing = read; const above = device.base.startsWith('http:') ? { above: [read.folder, ...whereIs(app, device, read.folder).above ?? []] } : {}, places = store.range('private').places;
-    entries = sorted(app, read.entries).filter(e => e.kind === 'folder' ? hidden || !store.hidden({ device, folder: e.id, ...above }, places) : !kids || e.kind === 'video'); shown = 0; marks = []; folders.replaceChildren(); videos.replaceChildren(); photos.replaceChildren(); const films = filmsOf(entries), pictured = photosOf(entries), inner = entries.length - films.length - pictured.length;
+    listing = read; const { places } = store.range('private');
+    entries = sorted(app, read.entries).filter(e => e.kind === 'folder' ? hidden || !store.hidden(whereIs(app, device, e.id), places) : !kids || e.kind === 'video'); shown = 0; marks = []; folders.replaceChildren(); videos.replaceChildren(); photos.replaceChildren(); const films = filmsOf(entries), pictured = photosOf(entries), inner = entries.length - films.length - pictured.length;
     tiles = films.some(film => film.picture) || !films.length && pictured.length > 0; folders.className = videos.className = kids ? 'kid-cards' : tiles ? 'tiles' : 'rows';
     if (kids) say(entries.length ? '' : 'sorry', t('empty')); else status.textContent = entries.length ? [inner ? t('folders', inner) : '', films.length ? t('videos', films.length) : '', pictured.length ? t('photos', pictured.length) : ''].filter(Boolean).join(' · ') : t('empty');
     order.textContent = t(app.store.view().order === 'date' ? 'byDate' : 'byName'); const dates = films.length > 1 ? films : pictured;
@@ -93,11 +93,11 @@ export function filesPage(owner: ResourceOwner, app: App, route: Extract<PageRou
   }
   async function toPhotos(): Promise<void> {
     const { signal } = begin(), before = status.textContent; status.textContent = t('opening');
-    try { const at = await photoFolder(device, signal); if (signal.aborted) return; status.textContent = at ? before : t('noPhotos'); if (at) void app.shell.navigate({ page: 'files', device, folder: at, title: t('photosTitle') }); } catch (error) { if (!signal.aborted) status.textContent = trouble(error, device); }
+    try { const at = await photoFolder(app, device, signal); if (signal.aborted) return; status.textContent = at ? before : t('noPhotos'); if (at) void app.shell.navigate({ page: 'files', device, folder: at, title: t('photosTitle') }); } catch (error) { if (!signal.aborted) status.textContent = trouble(error, device); }
   }
   async function shuffle(): Promise<void> {
-    const { signal } = begin(), before = status.textContent ?? ''; say('busy', t('randomSearch'));
-    try { const some = await playRandom(app, owner, device, listing!, signal, refreshMarks); if (signal.aborted) return; if (some) say('', kids ? '' : before); else say('sorry', t('noVideos')); } catch (error) { if (!signal.aborted) say('sorry', kids ? t('kidsHelp', trouble(error, device)) : trouble(error, device)); }
+    const { signal } = begin(), before = status.textContent ?? '', quiet = () => say('', kids ? '' : before); unsearch = () => { unsearch = () => {}; reading!.abort(); quiet(); }; say('busy', t('randomSearch'));
+    try { const some = await playRandom(app, owner, device, listing!, signal, refreshMarks); if (signal.aborted) return; unsearch = () => {}; if (some) quiet(); else say('sorry', t('noVideos')); } catch (error) { if (signal.aborted) return; unsearch = () => {}; say('sorry', kids ? t('kidsHelp', trouble(error, device)) : trouble(error, device)); }
   }
   node.addEventListener('focusin', near); owner.add('files-page', () => reading?.abort()); node.append(el('h1', '', route.title), status, tools, folders, videos, photos);
   const from = app.shell.navigation.current.anchor.focusId, before = known(app, device, folder); if (before) show(before, from); else void load(from); return node;

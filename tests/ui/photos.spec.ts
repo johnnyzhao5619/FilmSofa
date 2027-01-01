@@ -73,3 +73,8 @@ test('a slow photo never puts a loading text over the running show, only over on
   await at(page, 'home-frame').focus(); await press(page, 'ok'); await expect(page.locator('.photo-name')).toHaveText('合影'); await press(page, 'right'); await expect(page.locator('.photo-name')).toHaveText('日出', { timeout: 8000 }); expect(await texts()).toEqual([]);
   await press(page, 'ok'); await press(page, 'right'); await expect.poll(texts).toContain('正在打开照片…');
 });
+test('OK before the first photo is there does not stop the show, which would stay black', async ({ page }) => {
+  await open(page, { usb: true, drive: { 旅行: { '1.jpg': LYING, '2.jpg': LYING } } });
+  await page.evaluate(() => { const { filesystem } = (globalThis as unknown as { tizen: { filesystem: { openFile(path: string, mode: string): { readDataNonBlocking(...all: unknown[]): void } } } }).tizen, was = filesystem.openFile; filesystem.openFile = (path, mode) => { const file = was(path, mode), read = file.readDataNonBlocking; file.readDataNonBlocking = (...all) => { setTimeout(() => read(...all), 600); }; return file; }; });
+  await at(page, 'home-frame').focus(); await press(page, 'ok'); await expect(page.locator('.photos')).toHaveCount(1); await press(page, 'ok'); await expect(page.locator('.photo-stage canvas')).toHaveCount(1, { timeout: 5000 }); await expect(page.locator('.photo-hint')).toContainText('确认键暂停'); await press(page, 'ok'); await expect(page.locator('.photo-hint')).toContainText('确认键自动放映');
+});

@@ -5,9 +5,10 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { build } from 'esbuild';
 import { hmac, md4, md5, sha256 } from '../../src/media/smb-crypto.ts';
 import { ntlmAnswer, SmbClient, SmbError, type SmbLogin, type SmbTransport } from '../../src/media/smb-client.ts';
-import { byteRange, relay } from '../../src/media/share-relay.ts';
-import { parseNasServer, parseNasVideo, parseShareEntries, sharePath, shareServer, fileUrl } from '../../src/contracts/nas.ts';
-import { NasShare, ShareLogins, type ShareAnswer } from '../../src/platform/nas-share.ts';
+import { byteRange, relay, type RelaySocket } from '../../src/media/share-relay.ts';
+import { parseNasServer, parseNasVideo, parseShareEntries, sharePath, shareServer, fileUrl, type NasVideo } from '../../src/contracts/nas.ts';
+import { NasShare, nasShare, ShareLogins, type ShareAnswer } from '../../src/platform/nas-share.ts';
+import { besideSubtitles, listNas } from '../../src/platform/nas-client.ts';
 import { ShareSockets } from '../../src/platform/share-sockets.ts';
 import { smbServer, type FakeOptions, type Tree } from './smb-server.ts';
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex'), random = (n: number) => new Uint8Array(randomBytes(n));
@@ -117,12 +118,41 @@ test('TV sockets: partial transfers, "try again", a refused address and a closed
     const stop = sockets.listen(40326, () => {}); stop(); assert.deepEqual(closed, [1, 2, 3]);
   } finally { sockets.end(); }
 });
-test('the share worker reads pieces of the playing file through one open file and closes it with the video', async () => {
-  // The worker as it is built, with this computer's sockets in place of the TV's.
+/** The worker as it is built, with this computer's sockets in place of the TV's: each address is one of the servers. `get` is the TV's player asking for what plays. */
+async function shareWorker(servers: Record<string, ReturnType<typeof smbServer>>) {
   const made = await build({ entryPoints: ['src/platform/nas-share-worker.ts'], bundle: true, write: false, format: 'iife', platform: 'neutral', plugins: [{ name: 'sockets', setup(b) { b.onResolve({ filter: /share-sockets\.ts$/ }, () => ({ path: 'sockets', namespace: 'test' })); b.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: `import { SmbError } from './src/media/smb-client.ts'; self.SmbError = SmbError; export const shareSockets = () => self.sockets;`, resolveDir: process.cwd() })); } }] });
+  const signIns: string[] = []; let serve: (socket: RelaySocket) => void = () => {};
+  const self: Record<string, unknown> = { sockets: { connect: async (host: string) => { signIns.push(host); const t = await transport((servers[host]!.address() as net.AddressInfo).port), gone = () => { throw new (self.SmbError as typeof SmbError)('network'); }; return { ...t, receive: (n: number) => t.receive(n).catch(gone) }; }, listen: (_port: number, use: typeof serve) => { serve = use; return () => {}; } }, postMessage: (data: unknown) => { const copy = structuredClone(data); setImmediate(() => page.onmessage?.({ data: copy })); } };
+  const page: { onmessage?: (e: { data: unknown }) => void; terminate(): void; postMessage(data: unknown): void } = { terminate() {}, postMessage: data => { const copy = structuredClone(data); setImmediate(() => (self.onmessage as (e: { data: unknown }) => void)({ data: copy })); } }; new Function('self', 'postMessage', made.outputFiles[0]!.text)(self, self.postMessage);
+  const get = (url: string, pause = 0) => new Promise<number>(done => { let asked = false, got = -1; serve({ receive: async () => { if (asked) return new Uint8Array(0); asked = true; return new TextEncoder().encode(`GET ${new URL(url).pathname} HTTP/1.1\r\n\r\n`); }, send: async b => { if (got < 0) { got = 0; return; } got += b.length; await new Promise(r => setTimeout(r, pause)); }, close: () => done(got) }); });
+  return { page: page as unknown as Worker, signIns, get };
+}
+const listening = async (shares: Record<string, Tree>, options: FakeOptions) => { const server = smbServer(shares, options); await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok)); return server; };
+const LOGIN = { user: 'viewer', password: 'secret' }, signal = new AbortController().signal;
+test('two computers are open at the same time: looking into one leaves the video of the other alone', async () => {
+  const servers = { '192.168.1.20': await listening({ Films: { 'a.mp4': randomBytes(6000000) } }, LOGIN), '192.168.1.30': await listening({ Public: { 'b.mp4': FILM } }, LOGIN), '192.168.1.40': await listening({}, { user: 'other', password: 'z' }) };
+  try {
+    const { page, signIns, get } = await shareWorker(servers), logins = new ShareLogins(undefined), share = new NasShare(() => page, logins); for (const host of Object.keys(servers)) await logins.keep({ host, ...LOGIN });
+    const url = await share.play('smb://192.168.1.20/Films/a.mp4', signal), playing = get(url, 20); await new Promise(r => setTimeout(r, 60)); assert.equal((await share.list(shareServer('192.168.1.30', 'PC'), 'Public', signal)).length, 1); await assert.rejects(share.list(shareServer('192.168.1.40', 'X'), '', signal), { code: 'login' });
+    assert.equal(await playing, 6000000); assert.equal(await get(url), 6000000); assert.deepEqual(Buffer.from(await share.file('smb://192.168.1.30/Public/b.mp4', 100, false, signal)), FILM.subarray(0, 100)); assert.deepEqual(signIns.filter(host => host !== '192.168.1.40'), ['192.168.1.20', '192.168.1.30']);
+  } finally { for (const server of Object.values(servers)) { server.dropAll(); server.close(); } }
+});
+test('a connection that was idle too long is renewed once for everybody who reads', async () => {
+  const server = await listening(SHARES, LOGIN); try {
+    const { page, signIns } = await shareWorker({ '192.168.1.20': server }), logins = new ShareLogins(undefined), share = new NasShare(() => page, logins); await logins.keep({ host: '192.168.1.20', ...LOGIN }); await share.list(shareServer('192.168.1.20', 'NAS'), 'Public', signal); server.dropAll();
+    const url = `smb://192.168.1.20/SampleDisk/${encodeURIComponent('电影')}/${encodeURIComponent('第1集')}.mkv`, said = await Promise.all([1, 2, 3, 4].map(n => share.file(url, n * 100, false, signal).then(bytes => bytes.length, error => error.code))); assert.deepEqual(said, [100, 200, 300, 400]); assert.equal(signIns.length, 2);
+  } finally { server.dropAll(); server.close(); }
+});
+test('the subtitle file beside a film is read beside the film, whose own file stays open', async () => {
+  const server = await listening({ Films: { 'a.mkv': FILM, 'a.en.srt': Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nhello\n') } }, LOGIN); try {
+    const { page } = await shareWorker({ '192.168.1.20': server }); (globalThis as { Worker?: unknown }).Worker = function () { return page; }; await nasShare().logins.keep({ host: '192.168.1.20', ...LOGIN }); const [video] = await listNas(shareServer('192.168.1.20', 'NAS'), 'Films', signal) as NasVideo[];
+    const piece = (at: number) => nasShare().read(video!.url, at, 300000, signal), [one, beside, two] = await Promise.all([piece(0), besideSubtitles(video!, signal), piece(300000)]); assert.deepEqual([Buffer.compare(one, FILM.subarray(0, 300000)), Buffer.compare(two, FILM.subarray(300000, 600000)), beside.length], [0, 0, 1]); assert.equal(server.log.filter(l => l === 'open Films/a.mkv').length, 1);
+  } finally { server.dropAll(); server.close(); }
+});
+test('the share worker reads pieces of the playing file through one open file and closes it with the video', async () => {
   await served({ user: 'viewer', password: 'secret' }, async (_connect, server) => {
-    const answers = new Map<number, ShareAnswer>(), self: Record<string, unknown> = { postMessage: (m: ShareAnswer) => answers.set(m.id, m), sockets: { connect: async () => { const t = await transport((server.address() as net.AddressInfo).port); return { ...t, receive: (n: number) => t.receive(n).catch(() => { throw new (self.SmbError as typeof SmbError)('network'); }) }; }, listen: () => () => {} } }; new Function('self', 'postMessage', made.outputFiles[0]!.text)(self, self.postMessage);
-    let id = 0; const ask = async (request: object) => { const mine = ++id; (self.onmessage as (e: { data: object }) => void)({ data: { ...request, id: mine } }); while (!answers.has(mine)) await new Promise(r => setTimeout(r, 5)); return answers.get(mine)!; };
+    const answers = new Map<number, ShareAnswer>(), { page } = await shareWorker({ '192.168.1.20': server }); page.onmessage = (e: MessageEvent<ShareAnswer>) => { answers.set(e.data.id, e.data); };
+    let id = 0; const ask = async (request: object) => { const mine = ++id; page.postMessage({ host: '192.168.1.20', ...request, id: mine }); while (!answers.has(mine)) await new Promise(r => setTimeout(r, 5)); return answers.get(mine)!; };
     const path = 'SampleDisk/电影/第1集.mkv', count = (what: string) => server.log.filter(l => l.startsWith(what)).length; assert.equal((await ask({ kind: 'connect', host: '192.168.1.20', login: { user: 'viewer', password: 'secret' } })).issue, undefined);
     for (const [at, length] of [[0, 1000], [300000, 200000], [699990, 100]] as const) assert.deepEqual(Buffer.from((await ask({ kind: 'read', path, at, length })).value as Uint8Array), FILM.subarray(at, at + length));
     assert.deepEqual([count('open'), count('close')], [1, 0]);

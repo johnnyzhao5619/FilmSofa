@@ -12,8 +12,8 @@ export class Pin {
   private hash(pin: string, salt: number[]): string { return [...hmac(sha256, Uint8Array.from(salt), Uint8Array.from(pin, c => c.charCodeAt(0)))].join(); }
   get known(): boolean { return !!this.read(); }
   set(pin: string): boolean { if (!/^\d{4}$/.test(pin)) return false; const salt = [...crypto.getRandomValues(new Uint8Array(16))]; return this.write({ salt, hash: this.hash(pin, salt), wrong: 0, until: 0 }); }
-  /** Until the next try, never longer than one wait even when the TV's clock was changed. */
-  waitMs(): number { return Math.min(WAIT_MS, Math.max(0, (this.read()?.until ?? 0) - this.now())); }
+  /** Until the next try. After the TV's clock was set back one wait begins anew, or it would last as long as the clock went back. */
+  waitMs(): number { const kept = this.read(), now = this.now(); if (!kept || kept.until - now <= WAIT_MS) return Math.max(0, (kept?.until ?? 0) - now); this.write({ ...kept, until: now + WAIT_MS }); return WAIT_MS; }
   check(pin: string): boolean {
     const kept = this.read(); if (!kept || this.waitMs()) return false; const right = this.hash(pin, kept.salt) === kept.hash, wrong = right ? 0 : kept.wrong + 1;
     this.write({ ...kept, wrong, until: wrong >= FREE_TRIES ? this.now() + WAIT_MS : 0 }); return right;

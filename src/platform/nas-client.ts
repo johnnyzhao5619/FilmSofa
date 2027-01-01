@@ -44,7 +44,7 @@ const part = (url: string, at: number, length: number, signal: AbortSignal) => u
 export async function besideSubtitles(video: NasVideo, signal: AbortSignal): Promise<SubtitleFile[]> {
   const found: SubtitleFile[] = [];
   for (const { url, name } of video.beside ?? []) try {
-    const file = subtitleFile(await part(url, 0, WORDS_LIMIT, signal), name, /\b(cht|tc|big5|zh-?(tw|hk|hant))\b|繁/i.test(name));
+    const file = subtitleFile(await ownFile(url, WORDS_LIMIT, true, signal), name, /\b(cht|tc|big5|zh-?(tw|hk|hant))\b|繁/i.test(name));
     if (file) { const language = /(?:^|[ ._-])([a-z]{2,3})$/i.exec(name)?.[1]?.toLowerCase() ?? ''; found.push({ ...file, track: { ...file.track, language } }); }
   } catch { if (signal.aborted) break; }
   return found;
@@ -52,9 +52,11 @@ export async function besideSubtitles(video: NasVideo, signal: AbortSignal): Pro
 export const PHOTO_LIMIT = 67108864; const PHOTO_HEAD = 131072, PIECE = 4194304;
 /** A whole photo, or only its start, where the camera writes its facts and a small copy. */
 export async function photoBytes(url: string, signal: AbortSignal, head = false): Promise<Uint8Array> {
-  const limit = head ? PHOTO_HEAD : PHOTO_LIMIT;
+  const limit = head ? PHOTO_HEAD : PHOTO_LIMIT; return url.startsWith('http:') ? readBytes(url, signal, READ_MS * 2, limit, head, head ? { headers: { Range: `bytes=0-${limit - 1}` } } : {}) : ownFile(url, limit, head, signal);
+}
+/** Opened for this alone and closed after it, so the film that is being read keeps its own. `head`: the start is enough. */
+async function ownFile(url: string, limit: number, head: boolean, signal: AbortSignal): Promise<Uint8Array> {
   if (url.startsWith('smb:')) return nasShare().file(url, limit, !head, signal);
-  if (!url.startsWith('usb:')) return readBytes(url, signal, READ_MS * 2, limit, head, head ? { headers: { Range: `bytes=0-${limit - 1}` } } : {});
   const file = usb().open(url);
   try {
     if (!head && file.size > limit) throw new DomainError('unsupported'); const all = new Uint8Array(Math.min(file.size, limit));

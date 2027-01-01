@@ -14,7 +14,7 @@ export const KO: Readonly<Record<Word, string>> = {
   hintUsb: 'USB 드라이브 연결하기', hintUsbMore: 'TV 뒷면이나 옆면의 USB 포트에 꽂으면 몇 초 뒤 여기에 나타납니다.',
   hintShare: '컴퓨터나 NAS의 폴더 공유하기', hintShareMore: '컴퓨터나 NAS에서 파일 공유를 켜고 TV와 같은 네트워크에 연결한 다음 ‘기기 추가’를 선택하세요.',
   deviceAway: '연결 안 됨', deviceMoved: '‘{0}’의 네트워크 주소가 바뀌어 다시 찾았습니다', movedAsk: '‘{0}’의 주소가 바뀌었나요?', movedNote: '이전 주소는 응답하지 않지만 이름이 같은 기기가 있습니다. 같은 기기라면 선택한 폴더, 시청 기록, 저장된 비밀번호를 그대로 옮깁니다.', movedYes: '같은 기기입니다', movedNo: '다른 기기입니다', skipped: '{0}에 연결되지 않아 나머지를 재생합니다', watchedTo: '{0}까지 봄', watched: '다 봄', left: '{0} 남음',
-  gone: '이 동영상이 원래 위치에 없습니다', usbGone: 'USB 드라이브를 찾을 수 없습니다. 다시 꽂은 뒤 시도해 주세요',
+  gone: '이 동영상이 원래 위치에 없습니다', folderGone: '이 폴더가 원래 위치에 없습니다', usbGone: 'USB 드라이브를 찾을 수 없습니다. 다시 꽂은 뒤 시도해 주세요',
   // files
   folders: '폴더 {0}개', videos: '동영상 {0}개', reading: '읽는 중 {0} / {1}', noVideos: '여기에는 동영상이 없습니다', empty: '여기에는 동영상이나 사진이 없습니다',
   random: '무작위 재생', randomSearch: '동영상을 고르는 중…', refresh: '새로 고침', more: '더 보기', byName: '이름순', byDate: '최신순', otherUser: '다른 사용자로 로그인',

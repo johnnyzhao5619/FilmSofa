@@ -14,7 +14,7 @@ export const JA: Readonly<Record<Word, string>> = {
   hintUsb: 'USBメモリやハードディスクをつなぐ', hintUsbMore: 'テレビの背面か側面のUSB端子につなぐと、数秒でここに表示されます。',
   hintShare: 'パソコンやNASのフォルダーを共有する', hintShareMore: 'パソコンやNASでファイル共有をオンにし、テレビと同じネットワークにつないでから「機器を追加」を選んでください。',
   deviceAway: 'つながっていません', deviceMoved: '「{0}」のネットワークアドレスが変わりましたが、見つけ直しました', movedAsk: '「{0}」のアドレスが変わりましたか？', movedNote: '元のアドレスからは応答がありませんが、同じ名前の機器があります。同じ機器なら、選んだフォルダー、視聴履歴、保存したパスワードを引き継ぎます。', movedYes: '同じ機器です', movedNo: '違います', skipped: '{0} につながらないため、ほかを再生します', watchedTo: '{0} まで視聴', watched: '視聴済み', left: '残り {0}',
-  gone: 'この動画は元の場所にありません', usbGone: 'USBメモリが見つかりません。つなぎ直して、もう一度試してください',
+  gone: 'この動画は元の場所にありません', folderGone: 'このフォルダーは元の場所にありません', usbGone: 'USBメモリが見つかりません。つなぎ直して、もう一度試してください',
   // files
   folders: 'フォルダー {0} 個', videos: '動画 {0} 本', reading: '読み込み中 {0} / {1}', noVideos: 'ここに動画はありません', empty: 'ここに動画も写真もありません',
   random: 'シャッフル再生', randomSearch: '動画を選んでいます…', refresh: '更新', more: 'その他', byName: '名前順', byDate: '新しい順', otherUser: '別のユーザーでログイン',

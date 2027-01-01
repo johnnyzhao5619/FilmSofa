@@ -5,6 +5,7 @@ import type { ResourceOwner } from './resource-owner.ts';
 const KEEP = 120, kept = new Map<string, HTMLCanvasElement>();
 /** Small pictures for the photos near the screen, one file at a time and the visible ones first; the others give their memory back. */
 export function thumbs(owner: ResourceOwner, root: HTMLElement): (box: HTMLElement, photo: Art) => void {
+  for (const url of [...kept.keys()]) if (url.startsWith('usb:')) kept.delete(url); // another drive in the same port has the same names
   const photos = new Map<Element, Art>(), waiting = new Set<Element>(), none = new Set<string>(); let running = false;
   const watch = new IntersectionObserver(seen => { for (const { target, isIntersecting } of seen) if (isIntersecting) waiting.add(target); else { waiting.delete(target); target.querySelector('canvas')?.remove(); } void work(); }, { root, rootMargin: '400px 0px' });
   async function read(photo: Art): Promise<HTMLCanvasElement | undefined> {

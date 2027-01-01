@@ -1,7 +1,7 @@
 import { DomainError, type Language } from '../contracts/index.ts';
 import { MAX_MEDIA_MS } from '../contracts/media-limits.ts';
 import { VOD_RATES, type VodRate } from '../contracts/rates.ts';
-import { hostOf, inside, isList, nasKey, parseNasServer, parseNasVideo, RANGES_OF, type ListKind, type NasServer, type NasVideo, type RangeKind, type Where } from '../contracts/nas.ts';
+import { hostOf, inside, isList, nasKey, parseNasServer, parseNasVideo, plainKey, RANGES_OF, sameVideo, type ListKind, type NasServer, type NasVideo, type RangeKind, type Where } from '../contracts/nas.ts';
 const DEVICES = 'filmsofa.devices.v1', VIEW = 'filmsofa.view.v1', FRAME = 'filmsofa.frame.v1', RANGES = 'filmsofa.ranges.v1', KIDS = 'filmsofa.kids.v1', KIDS_TIME = 'filmsofa.kids-time.v1', CARDS = 'filmsofa.cards.v1', KIDS_TIME_STEP_MS = 5000;
 /** What was watched, apart for everybody, for private folders and for kids mode. */
 const BOOKS = { home: ['filmsofa.positions.v1', 'filmsofa.recent.v1'], private: ['filmsofa.private-positions.v1', 'filmsofa.private-recent.v1'], kids: ['filmsofa.kids-positions.v1', 'filmsofa.kids-recent.v1'] } as const;
@@ -33,10 +33,10 @@ export interface Frame extends Range { kinds: 'photos' | 'both' | 'videos'; seco
 const one = <T extends string | number>(value: unknown, of: readonly T[]): T => of.includes(value as T) ? value as T : of[0]!;
 /** Half-watched videos with their device and folder, so the next episode is still known. */
 export interface NasRecent extends Where { video: NasVideo }
-const samePlace = (a: FramePlace, b: FramePlace) => a.device.base === b.device.base && a.folder === b.folder && (a.film && nasKey(a.film)) === (b.film && nasKey(b.film));
+const samePlace = (a: FramePlace, b: FramePlace) => a.device.base === b.device.base && a.folder === b.folder && (a.film && b.film ? sameVideo(a.film, b.film) : a.film === b.film);
 function place(value: Partial<Where> | null | undefined): Where {
-  const device = parseNasServer(value?.device), { folder, above } = value!, id = (s: unknown): s is string => typeof s === 'string' && s.length <= 1024; if (!id(folder)) throw new DomainError('invalid');
-  return { folder, device, ...(Array.isArray(above) && above.length <= 64 && above.every(id) ? { above } : {}) };
+  const device = parseNasServer(value?.device), { folder, above, path } = value!, id = (s: unknown): s is string => typeof s === 'string' && s.length <= 1024; if (!id(folder)) throw new DomainError('invalid');
+  return { folder, device, ...(Array.isArray(above) && above.length <= 64 && above.every(id) ? { above } : {}), ...(Array.isArray(path) && path.length <= 64 && path.every(id) ? { path } : {}) };
 }
 function places(value: unknown): FramePlace[] {
   return (Array.isArray(value) ? value : []).slice(0, KEEP_PLACES).flatMap((p: Partial<FramePlace> | null) => { try { const where = place(p), { title, film } = p!; return typeof title === 'string' && title.length <= 300 ? [{ ...where, title, ...(film ? { film: parseNasVideo(film, where.device.base) } : {}) }] : []; } catch { return []; } });
@@ -65,14 +65,14 @@ export class NasStore {
   private get mine(): Book { return this.kids ? 'kids' : 'home'; }
   /** Where to continue, how long the video is when that is known, and whether it was seen to its end. */
   progress(video: NasVideo): { at: number; length: number; done: boolean } {
-    const key = nasKey(video), found = this.view().resume === 'off' ? undefined : (this.open && this.positions('private').find(p => p[0] === key)) || this.positions(this.mine).find(p => p[0] === key); return { at: found?.[1] ?? 0, length: video.durationMs || found?.[2] || 0, done: found?.[1] === 0 };
+    const found = this.view().resume === 'off' ? undefined : (this.open && this.position(video, 'private')) || this.position(video, this.mine); return { at: found?.[1] ?? 0, length: video.durationMs || found?.[2] || 0, done: found?.[1] === 0 };
   }
   /** The first half minute and the last minute are no place to continue from; the last minute counts as seen. */
-  observe(video: NasVideo, timeMs: number, durationMs: number, folder: string, device: NasServer, above?: string[]): void {
-    if (this.view().resume === 'off') return; const where = { folder, device, ...(above ? { above } : {}) }, book = this.hidden(where) ? 'private' : this.mine, [positions, recent] = BOOKS[book];
+  observe(video: NasVideo, timeMs: number, durationMs: number, folder: string, device: NasServer, above?: string[], path?: string[]): void {
+    if (this.view().resume === 'off') return; const where = { folder, device, ...(above ? { above } : {}), ...(path ? { path } : {}) }, book = this.hidden(where) ? 'private' : this.mine, [positions, recent] = BOOKS[book];
     const at = Math.floor(timeMs), key = nasKey(video), done = at >= durationMs - NEAR_END_MS; if (at < MIN_MS && !done) return;
-    this.write(positions, [[key, done ? 0 : at, Math.floor(durationMs)], ...this.positions(book).filter(p => p[0] !== key)].slice(0, KEEP));
-    this.write(recent, [...(done ? [] : [{ video, ...where }]), ...this.recents(book).filter(r => nasKey(r.video) !== key)].slice(0, RECENTS));
+    this.write(positions, [[key, done ? 0 : at, Math.floor(durationMs)], ...this.positions(book).filter(p => p[0] !== key && p[0] !== plainKey(video))].slice(0, KEEP));
+    this.write(recent, [...(done ? [] : [{ video, ...where }]), ...this.recents(book).filter(r => !sameVideo(r.video, video))].slice(0, RECENTS));
   }
   recent(book = this.mine): NasRecent[] { return this.view().resume === 'off' ? [] : this.recents(book); }
   private recents(book: Book): NasRecent[] {
@@ -83,9 +83,9 @@ export class NasStore {
   /** Every position and the half-watched videos; devices and settings stay. */
   clearRecords(...books: Book[]): void { for (const name of books.flatMap(book => BOOKS[book])) try { this.storage?.removeItem(name); } catch { /* nothing kept */ } }
   /** For a video that is no longer where it was. */
-  drop(video: NasVideo, book = this.mine): void { this.write(BOOKS[book][1], this.recents(book).filter(r => nasKey(r.video) !== nasKey(video))); }
+  drop(video: NasVideo, book = this.mine): void { this.write(BOOKS[book][1], this.recents(book).filter(r => !sameVideo(r.video, video))); }
   /** Nothing is left of having watched it. */
-  erase(video: NasVideo, book: Book): void { this.drop(video, book); this.write(BOOKS[book][0], this.positions(book).filter(p => p[0] !== nasKey(video))); }
+  erase(video: NasVideo, book: Book): void { this.drop(video, book); this.write(BOOKS[book][0], this.positions(book).filter(p => p[0] !== nasKey(video) && p[0] !== plainKey(video))); }
   view(): NasView {
     const v = this.read(VIEW) as Partial<NasView> | null;
     return { order: one(v?.order, ['name', 'date']), caption: one(v?.caption, ['medium', 'small', 'large']), resume: one(v?.resume, ['continue', 'ask', 'start', 'off']), language: one(v?.language, ['auto', 'en', 'zh', 'es', 'fr', 'ja', 'ko']), rate: one(v?.rate, [1, ...VOD_RATES]), sound: one(v?.sound, ['auto', ...TRACK_LANGUAGES]), subtitles: one(v?.subtitles, ['auto', 'off', ...TRACK_LANGUAGES]), kidsMinutes: one(v?.kidsMinutes, KIDS_MINUTES) };
@@ -127,13 +127,20 @@ export class NasStore {
   private hide(place: Where): void {
     for (const kind of this.kinds()) if (kind !== 'private') this.keepRange(kind, { places: this.range(kind).places.filter(p => !inside(p, place)) });
     for (const book of ['home', 'kids'] as const) for (const item of this.recents(book).filter(r => inside(r, place)).reverse()) {
-      const key = nasKey(item.video), kept = this.positions(book).find(p => p[0] === key); this.erase(item.video, book); this.drop(item.video, 'private');
-      this.write(BOOKS.private[1], [item, ...this.recents('private')].slice(0, RECENTS)); if (kept) this.write(BOOKS.private[0], [kept, ...this.positions('private').filter(p => p[0] !== key)].slice(0, KEEP));
+      const kept = this.position(item.video, book); this.erase(item.video, book); this.drop(item.video, 'private');
+      this.write(BOOKS.private[1], [item, ...this.recents('private')].slice(0, RECENTS)); if (kept) this.write(BOOKS.private[0], [kept, ...this.positions('private').filter(p => p[0] !== kept[0])].slice(0, KEEP));
+    }
+  }
+  /** Folders as they are now. What was chosen before names were kept gets its name, and a folder that has another number now gets that one. */
+  meet(seen: readonly Where[]): void {
+    for (const kind of this.kinds()) {
+      const { places } = this.range(kind), now = places.map(p => { const at = seen.find(s => s.device.base === p.device.base && (p.path ? inside(s, p) && inside(p, s) : s.folder === p.folder && (!!p.film || s.path?.[0] === p.title))); return at && (!p.path || at.folder !== p.folder) ? { ...p, ...at } : p; });
+      if (now.some((p, i) => p !== places[i])) this.keepRange(kind, { places: now });
     }
   }
   hidden(where: Where, secret = this.range('private').places): boolean { return secret.some(p => inside(where, p)); }
   /** Children see only what was ticked for them, and never what is private. */
-  forKids(where: Where, video?: NasVideo): boolean { return !this.hidden(where) && this.range('kids').places.some(p => p.film ? !!video && p.folder === where.folder && inside(where, p) && nasKey(p.film) === nasKey(video) : inside(where, p)); }
+  forKids(where: Where, video?: NasVideo): boolean { return !this.hidden(where) && this.range('kids').places.some(p => p.film ? !!video && inside(p, where) && inside(where, p) && sameVideo(p.film, video) : inside(where, p)); }
   get kids(): boolean { return this.read(KIDS) === true; }
   setKids(on: boolean): boolean { return this.write(KIDS, on); }
   private spent: KidsTime | undefined;
@@ -148,6 +155,7 @@ export class NasStore {
   giveKids(limit?: KidsMinutes): void { this.spent = { day: this.used().day, ms: 0, ...(limit === undefined ? {} : { limit }) }; this.write(KIDS_TIME, this.spent); }
   /** The usual time. It also holds from now on, unless this time has its own. */
   keepKidsMinutes(kidsMinutes: KidsMinutes): void { this.keepView({ kidsMinutes }); if (this.used().limit === undefined) this.giveKids(); }
+  private position(video: NasVideo, book: Book) { const all = this.positions(book), of = (key: string) => all.find(p => p[0] === key); return of(nasKey(video)) ?? of(plainKey(video)); }
   private positions(book: Book): [string, number, number?][] {
     const value = this.read(BOOKS[book][0]), time = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0 && (n as number) <= MAX_MEDIA_MS;
     return Array.isArray(value) ? value.slice(0, KEEP).filter((p): p is [string, number, number?] => Array.isArray(p) && typeof p[0] === 'string' && time(p[1]) && (p[2] === undefined || time(p[2]))) : [];

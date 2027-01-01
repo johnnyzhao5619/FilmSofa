@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lanHosts, nasBases, nasBrowseBody, nasDescriptionUrl, nasUrl, parseNasDescription, parseNasListing, parseNasServer, shareServer, sortNasEntries, type NasVideo } from '../../src/contracts/nas.ts';
+import { lanHosts, nasBases, nasBrowseBody, nasDescriptionUrl, nasUrl, parseNasDescription, parseNasListing, parseNasServer, parseShareEntries, shareServer, sortNasEntries, type NasVideo } from '../../src/contracts/nas.ts';
 import { randomBelow, shuffled } from '../../src/media/shuffle.ts';
 import { matroskaTracks } from '../../src/media/matroska-tracks.ts';
 import { NasStore } from '../../src/platform/nas-store.ts';
@@ -34,7 +34,7 @@ test('a listing keeps folders, playable videos and photos as plain text and drop
    <item id="V2"><dc:title>外部地址</dc:title><res protocolInfo="http-get:*:video/mp4:*">http://203.0.113.9:8200/a.mp4</res></item>
    <item id="V3"><dc:title>照片</dc:title><res protocolInfo="http-get:*:image/jpeg:*">${BASE}/p.jpg</res></item>`;
   const page = parseNasListing(reply(didl, 4, 9), BASE);
-  assert.deepEqual(page, { returned: 4, total: 9, entries: [{ kind: 'folder', id: 'F$1', title: '第10集 <b>' }, { kind: 'video', id: 'V1', title: '片 & 名', url: BASE + '/MediaItems/1.mkv?type=3,client=32', durationMs: 3723000, resolution: '1920×1080', format: 'MKV', picture: BASE + '/t.jpg', date: '' }, { kind: 'photo', id: 'V3', title: '照片', url: BASE + '/p.jpg', format: 'JPEG', picture: '', date: '' }] });
+  assert.deepEqual(page, { returned: 4, total: 9, entries: [{ kind: 'folder', id: 'F$1', title: '第10集 <b>' }, { kind: 'video', id: 'V1', title: '片 & 名', url: BASE + '/MediaItems/1.mkv?type=3,client=32', durationMs: 3723000, size: 9, resolution: '1920×1080', format: 'MKV', picture: BASE + '/t.jpg', date: '' }, { kind: 'photo', id: 'V3', title: '照片', url: BASE + '/p.jpg', format: 'JPEG', picture: '', date: '' }] });
   assert.throws(() => parseNasListing('<s:Fault/>', BASE));
   assert.deepEqual(sortNasEntries([{ kind: 'video', id: 'b', title: '第10集' } as NasVideo, { kind: 'video', id: 'a', title: '第2集' } as NasVideo, { kind: 'folder', id: 'f', title: '花絮' }]).map(e => e.id), ['f', 'a', 'b']);
   const dated = (id: string, date: string) => ({ kind: 'video', id, title: id, date }) as NasVideo; assert.deepEqual(sortNasEntries([dated('a', '2026-01-01'), dated('b', '2026-02-01'), dated('c', '')], true).map(e => e.id), ['b', 'a', 'c']);
@@ -98,4 +98,19 @@ test('the track names of an MKV are read from its first bytes, and damaged bytes
   assert.deepEqual(tracks('TEXT', 1).tracks.map(trackLabel), ['中文 · 中文字幕']); assert.equal(tracks('TEXT', 1).hidden, 1);
   assert.deepEqual(tracks('AUDIO', 1).tracks.map(trackLabel), ['国语']); assert.equal(tracks('AUDIO', 1).hidden, 1); // the TV does not list DTS at all
   assert.deepEqual(tracks('AUDIO', 3).tracks.map(trackLabel), ['第 1 条', '第 2 条', '第 3 条']); // the lists differ: no guess
+});
+const shared = (names: string[]) => parseShareEntries(names.map(name => ({ name, folder: false })), 'usb://removable_sda1', '') as NasVideo[];
+test('a subtitle file goes to the film with the longest name that fits, never to the first part as well', () => {
+  const films = shared(['Toy Story.mp4', 'Toy Story 2.mp4', 'Toy Story 2.srt', 'Toy Story.en.srt', 'Toy Story 2.zh.srt', 'toy story.mkv', 'Toy Story 3.srt', 'Toy Storyboard.srt']).map(v => [v.title, (v.beside ?? []).map(b => b.name)]);
+  assert.deepEqual(films, [['Toy Story', ['en', '3']], ['Toy Story 2', ['', 'zh']], ['toy story', ['en', '3']]]);
+});
+test('a folder with very many photos and videos is read at once, with covers and subtitles', () => {
+  const names = Array.from({ length: 20000 }, (_, i) => `IMG_${i}.jpg`); for (let i = 0; i < 2000; i++) names.push(`Clip ${i}.mp4`, `Clip ${i}.srt`, `Clip ${i}-poster.jpg`);
+  const started = performance.now(), films = shared(names).filter(e => e.kind === 'video'); assert.ok(performance.now() - started < 600, `${Math.round(performance.now() - started)} ms`); assert.equal(films.length, 2000); assert.ok(films.every(f => f.beside?.length === 1 && f.cover?.url.endsWith(`${encodeURIComponent(f.title)}-poster.jpg`)));
+});
+test('two episodes with the same name and length have a place each, and what was kept before sizes were is still found', () => {
+  const memory = () => { const data = new Map<string, string>(); return new NasStore({ getItem: k => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v); }, removeItem: k => { data.delete(k); } }); }, device = { base: BASE, control: BASE + '/c', name: 'n' };
+  const row = (id: string, size: string) => `<item id="${id}"><dc:title>第1集</dc:title><res ${size} duration="0:45:00.000" protocolInfo="http-get:*:video/mp4:*">${BASE}/${id}.mp4</res></item>`, read = (...sizes: string[]) => parseNasListing(reply(sizes.map((size, i) => row(`v${i}`, size)).join(''), 2, 2), BASE).entries as NasVideo[], [a, b] = read('size="700"', 'size="800"') as [NasVideo, NasVideo], store = memory();
+  store.observe(a, 600000, 2700000, '1', device); store.observe(b, 900000, 2700000, '2', device); assert.deepEqual([store.progress(a).at, store.progress(b).at], [600000, 900000]); assert.deepEqual(store.recent().map(r => r.folder), ['2', '1']); store.erase(b, 'home'); assert.deepEqual([store.progress(a).at, store.progress(b).at, store.recent().length], [600000, 0, 1]); assert.equal(store.progress({ ...a, id: 'renumbered' }).at, 600000);
+  const old = memory(), [before] = read('') as [NasVideo]; old.observe(before, 600000, 2700000, '1', device); old.tick('kids', { device, folder: '1', title: 'x', film: before }); assert.equal(old.progress(a).at, 600000); assert.ok(old.forKids({ device, folder: '1' }, a)); old.observe(a, 700000, 2700000, '1', device); assert.deepEqual([old.progress(a).at, old.recent().length], [700000, 1]); assert.equal(old.progress(b).at, 0);
 });

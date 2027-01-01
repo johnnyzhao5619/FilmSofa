@@ -1,4 +1,4 @@
-import { nasKey, type NasEntry, type NasPhoto, type NasServer, type NasVideo, type Where } from '../contracts/nas.ts';
+import { nasKey, sameVideo, type NasEntry, type NasPhoto, type NasServer, type NasVideo, type Where } from '../contracts/nas.ts';
 import { shuffled } from './shuffle.ts';
 /** A photo or video with where it lies. */
 export interface Shown { entry: NasPhoto | NasVideo; device: NasServer; album: string; /** Its folder. */ where?: Where }
@@ -17,11 +17,11 @@ export class PhotoWalk {
   private async *read(): AsyncGenerator<Shown[]> {
     const seen = new Set<string>(), named = this.choice.order === 'name', open = [...this.places].reverse();
     while (open.length && seen.size < MAX_FOLDERS && !this.stopped) {
-      const [place] = open.splice(named ? -1 : Math.floor(this.random() * open.length), 1) as [WalkPlace], { device, folder, title, above, film } = place, key = `${device.base}|${folder}|${film ? nasKey(film) : ''}`; if (seen.has(key)) continue; seen.add(key);
+      const [place] = open.splice(named ? -1 : Math.floor(this.random() * open.length), 1) as [WalkPlace], { device, folder, title, above, path, film } = place, key = `${device.base}|${folder}|${film ? nasKey(film) : ''}`; if (seen.has(key)) continue; seen.add(key);
       let entries: readonly NasEntry[]; try { entries = await this.list(device, folder); } catch (error) { this.failure ??= error; continue; }
-      if (film) entries = entries.filter(e => e.kind === 'video' && nasKey(e) === nasKey(film));
-      open.push(...entries.filter(e => e.kind === 'folder').map(e => ({ device, folder: e.id, title: e.title, above: [...above ?? [], folder] })).filter(p => !this.choice.closed?.(p)).reverse());
-      const files = entries.flatMap(entry => entry.kind === 'folder' ? [] : [{ entry, device, album: title, where: { device, folder, ...(above ? { above } : {}) } }]); if (files.length) yield files;
+      if (film) entries = entries.filter(e => e.kind === 'video' && sameVideo(e, film));
+      open.push(...entries.filter(e => e.kind === 'folder').map(e => ({ device, folder: e.id, title: e.title, above: [folder, ...above ?? []], ...(path ? { path: [e.title, ...path] } : {}) })).filter(p => !this.choice.closed?.(p)).reverse());
+      const files = entries.flatMap(entry => entry.kind === 'folder' ? [] : [{ entry, device, album: title, where: { device, folder, ...(above ? { above } : {}), ...(path ? { path } : {}) } }]); if (files.length) yield files;
     }
   }
   /** Undefined: there is nothing to show now. Asking again looks again. */

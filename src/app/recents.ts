@@ -6,18 +6,25 @@ import { t } from '../ui/words.ts';
 import { choose } from './dialogs.ts';
 import type { kidCovers } from './kid-covers.ts';
 import { playRecent, trouble, type App } from './library.ts';
+import type { ResourceOwner } from './resource-owner.ts';
 const FRAMES = 6, KID_FRAMES = 3;
 /** Puts the focus on the page's own first choice, after what had it is gone. */
 export const landOn = (page: HTMLElement): void => { page.querySelector<HTMLElement>(`[data-focus-id="${page.dataset.initialFocusId}"]`)?.focus(); };
-/** `begin` ends whatever the page was doing before; `changed` draws the page anew, and `empty` says that the strip is gone. */
-interface Around { status: HTMLElement; begin(): AbortController; changed(empty: boolean): void }
+/** What a press began, one at a time. On a first page Back ends it: else the video would start behind the question whether to leave the app. */
+export function searchOf(app: App, owner: ResourceOwner, clear: () => void): { begin(): AbortController; ended(): void } {
+  let reading: AbortController | undefined, running = false; owner.add('search', () => reading?.abort());
+  app.shell.pageInput(owner, { back: () => { if (!running) return false; running = false; reading!.abort(); clear(); return true; }, key: () => false });
+  return { begin() { reading?.abort(); running = true; return reading = new AbortController(); }, ended() { running = false; } };
+}
+/** `begin` ends whatever the page was doing before, and `ended` tells that it is over; `changed` draws the page anew, and `empty` says that the strip is gone. */
+interface Around { status: HTMLElement; begin(): AbortController; ended?(): void; changed(empty: boolean): void }
 /** Half-watched videos on a strip of film, for everybody or for the private page; children get big cards, and `kids` tells which animal and which cover belong to one. */
-export function filmStrip(app: App, book: Book, { status, begin, changed }: Around, kids?: { look(item: NasRecent): number; covers: ReturnType<typeof kidCovers> }): { node: HTMLElement; strip: HTMLElement; items(drives: readonly NasServer[] | undefined): NasRecent[]; draw(items: readonly NasRecent[]): void } {
+export function filmStrip(app: App, book: Book, { status, begin, ended, changed }: Around, kids?: { look(item: NasRecent): number; covers: ReturnType<typeof kidCovers> }): { node: HTMLElement; strip: HTMLElement; items(drives: readonly NasServer[] | undefined): NasRecent[]; draw(items: readonly NasRecent[]): void } {
   const { store } = app, node = el('section', 'film'), strip = el('div', kids ? 'kid-cards' : 'strip'); strip.dataset.focusRow = ''; node.append(el('h2', '', t('continueWatching')), strip);
   const all = () => store.recent(book).filter(r => book === 'home' ? !store.hidden(r) : book === 'private' || store.forKids(r, r.video));
   async function go(item: NasRecent): Promise<void> {
     const { signal } = begin(), say = (mood: 'busy' | 'sorry' | '', words = '') => { if (kids) tell(status, mood, words); else status.textContent = words; }; say('busy', t('opening'));
-    try { const some = await playRecent(app, item, signal, () => changed(!all().length), book); if (signal.aborted) return; if (some) say(''); else say('sorry', t('gone')); if (!some) changed(!all().length); } catch (error) { if (!signal.aborted) say('sorry', kids ? t('kidsHelp', trouble(error, item.device)) : trouble(error, item.device)); }
+    try { const some = await playRecent(app, item, signal, () => changed(!all().length), book); if (signal.aborted) return; if (some) say(''); else say('sorry', t('gone')); if (!some) changed(!all().length); } catch (error) { if (!signal.aborted) say('sorry', kids ? t('kidsHelp', trouble(error, item.device)) : trouble(error, item.device)); } finally { if (!signal.aborted) ended?.(); }
   }
   function frame(item: NasRecent, i: number): HTMLButtonElement {
     const b = button(`recent-${i}`, '', () => { void go(item); }), { at, length } = store.progress(item.video), words = length ? t('left', clockTime((length - at) / 1000)) : t('watchedTo', clockTime(at / 1000)), bar = el('progress'); bar.max = length || 1; bar.value = at; bar.hidden = !length; bar.setAttribute('aria-hidden', 'true');
